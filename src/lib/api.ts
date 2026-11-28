@@ -92,8 +92,11 @@ export async function listPhotos(): Promise<Photo[]> {
   if (!supabase) return []
   const { data, error } = await supabase
     .from('photos')
-    .select('*, album:albums!inner(title, slug, location, shot_on, is_published)')
+    .select('*, album:albums!inner(title, slug, location, shot_on, is_published, is_protected)')
     .eq('album.is_published', true)
+    // Nunca fotos de álbumes con contraseña, aunque quien mire sea el admin
+    // (con sesión iniciada la base de datos le deja leerlas todas).
+    .eq('album.is_protected', false)
     .order('created_at', { ascending: false })
     .order('sort_order', { ascending: true })
   if (error) throw error
@@ -165,14 +168,21 @@ export async function uploadPhoto(
   const up1 = await supabase.storage.from(BUCKET).upload(path, files.full, opts)
   if (up1.error) throw up1.error
   const up2 = await supabase.storage.from(BUCKET).upload(thumbPath, files.thumb, opts)
-  if (up2.error) throw up2.error
+  if (up2.error) {
+    await supabase.storage.from(BUCKET).remove([path])
+    throw up2.error
+  }
 
   const { data, error } = await supabase
     .from('photos')
     .insert({ album_id: albumId, path, thumb_path: thumbPath, width: files.width, height: files.height, sort_order: sortOrder })
     .select()
     .single()
-  if (error) throw error
+  if (error) {
+    // sin fila no sirven los archivos: se borran para no dejar basura en Storage
+    await supabase.storage.from(BUCKET).remove([path, thumbPath])
+    throw error
+  }
   return data as Photo
 }
 
@@ -189,6 +199,18 @@ export async function deletePhoto(photo: Pick<Photo, 'id' | 'path' | 'thumb_path
 //  Gallery: fotos sueltas y públicas (tabla gallery_photos)
 // ---------------------------------------------------------------------
 
+// La tabla aún no existe (falta ejecutar supabase/gallery.sql en Supabase)
+const isMissingTable = (e: { code?: string } | null) => e?.code === 'PGRST205' || e?.code === '42P01'
+export const GALLERY_NOT_SET_UP =
+  'The gallery is not set up in Supabase yet: run supabase/gallery.sql in the SQL Editor, then try again.'
+
+/** ¿Existe la tabla de la Gallery? (para avisar en el admin) */
+export async function galleryIsSetUp(): Promise<boolean> {
+  if (!supabase) return false
+  const { error } = await supabase.from('gallery_photos').select('id', { head: true, count: 'exact' }).limit(1)
+  return !isMissingTable(error)
+}
+
 /** Fotos de la Gallery subidas desde el admin, más recientes primero. */
 export async function listGalleryPhotos(): Promise<GalleryPhoto[]> {
   if (!supabase) return []
@@ -197,8 +219,7 @@ export async function listGalleryPhotos(): Promise<GalleryPhoto[]> {
     .select('*')
     .order('created_at', { ascending: false })
   if (error) {
-    // la tabla aún no existe (falta ejecutar supabase/gallery.sql): galería sin estas fotos
-    if (error.code === 'PGRST205' || error.code === '42P01') return []
+    if (isMissingTable(error)) return [] // web pública: simplemente sin estas fotos
     throw error
   }
   return data as GalleryPhoto[]
@@ -232,7 +253,10 @@ export async function uploadGalleryPhoto(
   const up1 = await supabase.storage.from(BUCKET).upload(path, files.full, opts)
   if (up1.error) throw up1.error
   const up2 = await supabase.storage.from(BUCKET).upload(thumbPath, files.thumb, opts)
-  if (up2.error) throw up2.error
+  if (up2.error) {
+    await supabase.storage.from(BUCKET).remove([path])
+    throw up2.error
+  }
 
   const { data, error } = await supabase
     .from('gallery_photos')
@@ -242,7 +266,11 @@ export async function uploadGalleryPhoto(
     })
     .select()
     .single()
-  if (error) throw error
+  if (error) {
+    // sin fila no sirven los archivos: se borran para no dejar basura en Storage
+    await supabase.storage.from(BUCKET).remove([path, thumbPath])
+    throw isMissingTable(error) ? new Error(GALLERY_NOT_SET_UP) : error
+  }
   return data as GalleryPhoto
 }
 
@@ -258,6 +286,15 @@ export async function deleteGalleryPhoto(photo: Pick<GalleryPhoto, 'id' | 'path'
   if (e1) throw e1
   const { error } = await supabase.from('gallery_photos').delete().eq('id', photo.id)
   if (error) throw error
+}
+
+/** Texto legible de cualquier error (los de Supabase no siempre son `Error`). */
+export function errorMessage(e: unknown, fallback = 'Something went wrong'): string {
+  if (e instanceof Error && e.message) return e.message
+  if (e && typeof e === 'object' && 'message' in e && typeof (e as { message: unknown }).message === 'string') {
+    return (e as { message: string }).message
+  }
+  return fallback
 }
 
 /** Borra un álbum, sus fotos (cascade) y sus archivos en Storage. */

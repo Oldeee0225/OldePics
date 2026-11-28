@@ -503,3 +503,18 @@
 }
 .gallery-row-fields select { cursor: pointer; color: #171717; }
 .upload-details select { cursor: pointer; }
+
+/* Aviso: falta configurar algo en Supabase */
+.setup-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 26px;
+  padding: 14px 16px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #7a3a2e;
+  background: #fbeee9;
+  border: 1px solid #efc9bd;
+}
+.setup-warning svg { flex-shrink: 0; margin-top: 2px; }

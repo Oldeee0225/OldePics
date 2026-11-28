@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Go } from '../types'
-import { createAlbum, setAlbumPassword, updateAlbum } from '../lib/api'
+import { createAlbum, errorMessage, setAlbumPassword, updateAlbum } from '../lib/api'
 import { makePreviews, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
 import { invalidateQueries } from '../lib/useQuery'
 import { Icon } from '../components/Icon'
@@ -67,7 +67,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
         setTimeout(() => go('admin'), 900)
       }
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Could not create the album')
+      setMessage(errorMessage(err, 'Could not create the album'))
     } finally {
       setBusy(false)
       warnBeforeUnload(false)

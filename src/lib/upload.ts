@@ -1,5 +1,5 @@
 import type { Photo } from '../types'
-import { updateAlbum, uploadGalleryPhoto, uploadPhoto } from './api'
+import { errorMessage, updateAlbum, uploadGalleryPhoto, uploadPhoto } from './api'
 import { prepareImage } from './image'
 
 export type UploadStatus = 'ready' | 'processing' | 'uploading' | 'done' | 'error'
@@ -67,7 +67,7 @@ export async function uploadGalleryItems(
       opts.onStatus(item.id, 'done')
     } catch (err) {
       failed++
-      opts.onStatus(item.id, 'error', err instanceof Error ? err.message : 'Upload failed')
+      opts.onStatus(item.id, 'error', errorMessage(err, 'Upload failed'))
     }
   }
   opts.onProgress?.(items.length, items.length)
@@ -112,7 +112,7 @@ export async function uploadItems(albumId: string, items: UploadItem[], opts: Op
       }
     } catch (err) {
       failed++
-      onStatus(item.id, 'error', err instanceof Error ? err.message : 'Upload failed')
+      onStatus(item.id, 'error', errorMessage(err, 'Upload failed'))
     }
   }
   onProgress?.(items.length, items.length)

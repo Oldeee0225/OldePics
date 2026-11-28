@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { GalleryPhoto, Go } from '../types'
-import { deleteGalleryPhoto, listGalleryPhotos, updateGalleryPhoto } from '../lib/api'
+import { deleteGalleryPhoto, errorMessage, GALLERY_NOT_SET_UP, galleryIsSetUp, listGalleryPhotos, updateGalleryPhoto } from '../lib/api'
 import { publicUrl } from '../lib/supabase'
 import { makePreviews, toItems, uploadGalleryItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
 import { invalidateQueries, useQuery } from '../lib/useQuery'
@@ -12,6 +12,9 @@ import { GALLERY_CATEGORIES } from '../data/gallery'
 
 export function GalleryAdmin({ go, email }: { go: Go; email?: string }) {
   const { data: photos = [], loading, error } = useQuery('admin:gallery', listGalleryPhotos)
+  // Si falta la tabla en Supabase, las subidas fallarían: se avisa y se desactiva el botón
+  const { data: ready } = useQuery('admin:gallery-ready', galleryIsSetUp)
+  const notSetUp = ready === false
   const [items, setItems] = useState<UploadItem[]>([])
   const [meta, setMeta] = useState({ category: '', title: '' })
   const [busy, setBusy] = useState(false)
@@ -84,6 +87,13 @@ export function GalleryAdmin({ go, email }: { go: Go; email?: string }) {
         <Button variant="outline" onClick={() => go('gallery')} icon="eye">View gallery</Button>
       </div>
 
+      {notSetUp && (
+        <div className="setup-warning" role="alert">
+          <Icon name="settings" size={18}/>
+          <p>{GALLERY_NOT_SET_UP}</p>
+        </div>
+      )}
+
       <form className="upload-layout" onSubmit={upload}>
         <section>
           <Dropzone onFiles={add} disabled={busy} compact={items.length > 0}/>
@@ -124,7 +134,7 @@ export function GalleryAdmin({ go, email }: { go: Go; email?: string }) {
           {message && <p className="upload-message" role="status">{message}</p>}
           {busy && <p className="upload-warning">Keep this tab open until the upload finishes.</p>}
           <div className="publish-actions">
-            <button type="submit" className="btn btn-solid" disabled={busy || items.length === 0}>
+            <button type="submit" className="btn btn-solid" disabled={busy || items.length === 0 || notSetUp}>
               {busy ? 'Uploading…' : `Upload ${items.length || ''} to gallery`} <Icon name="upload" size={17}/>
             </button>
           </div>
@@ -165,7 +175,7 @@ function GalleryRow({ photo, categories }: { photo: GalleryPhoto; categories: st
     if (!confirm('Delete this photo from the gallery?')) return
     setState('saving')
     try { await deleteGalleryPhoto(photo); invalidateQueries() }
-    catch (e) { setState('error'); alert(e instanceof Error ? e.message : 'Could not delete') }
+    catch (e) { setState('error'); alert(errorMessage(e, 'Could not delete')) }
   }
 
   return (

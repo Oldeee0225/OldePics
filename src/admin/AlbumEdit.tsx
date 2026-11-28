@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Go, Photo } from '../types'
-import { deletePhoto, getAlbum, setAlbumPassword, updateAlbum } from '../lib/api'
+import { deletePhoto, errorMessage, getAlbum, setAlbumPassword, updateAlbum } from '../lib/api'
 import { publicUrl } from '../lib/supabase'
 import { makePreviews, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
 import { invalidateQueries, useQuery } from '../lib/useQuery'
@@ -51,7 +51,7 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
     setBusy(true)
     setMessage(label)
     try { await fn(); invalidateQueries(); setMessage('Saved.') }
-    catch (e) { setMessage(e instanceof Error ? e.message : 'Something went wrong') }
+    catch (e) { setMessage(errorMessage(e)) }
     finally { setBusy(false) }
   }
 

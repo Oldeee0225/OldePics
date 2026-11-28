@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Album, Go, OpenAlbum } from '../types'
 import { site } from '../data/site'
-import { deleteAlbum, listAlbums, updateAlbum } from '../lib/api'
+import { deleteAlbum, errorMessage, listAlbums, updateAlbum } from '../lib/api'
 import { invalidateQueries, useQuery } from '../lib/useQuery'
 import { publicUrl } from '../lib/supabase'
 import { formatMonth } from '../lib/format'
@@ -30,7 +30,7 @@ export function Dashboard({ go, email, openAlbum, editAlbum }: { go: Go; email?:
   const run = async (a: Album, action: () => Promise<void>) => {
     setBusyId(a.id)
     try { await action(); invalidateQueries() }
-    catch (e) { alert(e instanceof Error ? e.message : 'Something went wrong') }
+    catch (e) { alert(errorMessage(e)) }
     finally { setBusyId(null) }
   }
   const togglePublish = (a: Album) => run(a, () => updateAlbum(a.id, { is_published: !a.is_published }))
