@@ -2,6 +2,7 @@ import type { Photo } from '../types'
 import { coverFor, errorMessage, updateAlbum, uploadGalleryPhoto, uploadPhoto, uploadVideo } from './api'
 import { prepareImage } from './image'
 import { isVideoFile, prepareVideo, VIDEO_MAX_LABEL, VIDEO_MAX_MB } from './media'
+import { fmtBytes, fmtDuration, fmtSpeed, SpeedMeter, type UploadReporter } from './uploadLog'
 
 export type UploadStatus = 'ready' | 'processing' | 'uploading' | 'done' | 'error'
 
@@ -90,23 +91,41 @@ export async function makePreviews(
 export async function uploadGalleryItems(
   items: UploadItem[],
   meta: { title?: string; category?: string },
-  opts: Pick<Options, 'onStatus' | 'onProgress'>,
+  opts: Pick<Options, 'onStatus' | 'onProgress' | 'reporter'>,
 ) {
+  const r = opts.reporter ?? noReporter
   let failed = 0
+  let sentBytes = 0
+  const t0 = performance.now()
+  const count = items.length
+  r.log(`Starting upload: ${countLabel(items)} · ${fmtBytes(items.reduce((n, i) => n + i.file.size, 0))} selected`)
   for (const [i, item] of items.entries()) {
-    opts.onProgress?.(i, items.length)
+    opts.onProgress?.(i, count)
+    const tag = `[${i + 1}/${count}]`
+    const name = item.file.name
+    const started = performance.now()
     try {
       opts.onStatus(item.id, 'processing')
+      r.live({ index: i + 1, count, name, phase: 'resizing' })
       const prepared = await prepareImage(item.file)
       opts.onStatus(item.id, 'uploading')
+      const size = prepared.full.size + prepared.thumb.size
+      r.live({ index: i + 1, count, name, phase: 'uploading' })
       await uploadGalleryPhoto(prepared, meta)
+      sentBytes += size
       opts.onStatus(item.id, 'done')
+      r.log(`${tag} ✓ ${name} · ${fmtBytes(item.file.size)} → ${fmtBytes(size)} · ${fmtDuration((performance.now() - started) / 1000)}`, 'ok')
     } catch (err) {
       failed++
-      opts.onStatus(item.id, 'error', errorMessage(err, 'Upload failed'))
+      const msg = errorMessage(err, 'Upload failed')
+      opts.onStatus(item.id, 'error', msg)
+      r.log(`${tag} ✗ ${name}: ${msg}`, 'error')
     }
   }
-  opts.onProgress?.(items.length, items.length)
+  opts.onProgress?.(count, count)
+  r.live(null)
+  const total = (performance.now() - t0) / 1000
+  r.log(`Finished: ${count - failed} uploaded${failed ? `, ${failed} failed` : ''} · ${fmtBytes(sentBytes)} in ${fmtDuration(total)}`, failed ? 'warn' : 'ok')
   return { failed }
 }
 
@@ -117,7 +136,10 @@ interface Options {
   onStatus: (id: string, status: UploadStatus, error?: string) => void
   onProgress?: (done: number, total: number) => void
   onItemProgress?: (id: string, fraction: number) => void   // progreso de cada video
+  reporter?: UploadReporter                                  // registro tipo terminal
 }
+
+const noReporter: UploadReporter = { log: () => {}, live: () => {} }
 
 /**
  * Sube los items uno a uno (redimensionar → subir → guardar fila).
@@ -126,24 +148,62 @@ interface Options {
  */
 export async function uploadItems(albumId: string, items: UploadItem[], opts: Options) {
   const { startOrder = 0, coverId = null, onStatus, onProgress } = opts
+  const r = opts.reporter ?? noReporter
   let hasCover = opts.hasCover ?? false
   let coverIsFinal = false
   const uploaded: Photo[] = []
   let failed = 0
+  let sentBytes = 0
+  const t0 = performance.now()
+  const count = items.length
+
+  r.log(`Starting upload: ${countLabel(items)} · ${fmtBytes(items.reduce((n, i) => n + i.file.size, 0))} selected`)
 
   for (const [i, item] of items.entries()) {
-    onProgress?.(i, items.length)
+    onProgress?.(i, count)
+    const tag = `[${i + 1}/${count}]`
+    const name = item.file.name
+    const started = performance.now()
     try {
       onStatus(item.id, 'processing')
       let photo: Photo
       if (item.isVideo) {
+        r.log(`${tag} ${name} · video · ${fmtBytes(item.file.size)}`)
+        r.live({ index: i + 1, count, name, phase: 'reading' })
         const video = await prepareVideo(item.file)
+        if (!video.playable) r.log(`${tag} ${name}: this browser can’t decode it (H.265/HEVC?) — it may not play for visitors`, 'warn')
+        else r.log(`${tag} poster captured · ${video.width}×${video.height}`)
+
         onStatus(item.id, 'uploading')
-        photo = await uploadVideo(albumId, video, startOrder + i, f => opts.onItemProgress?.(item.id, f))
+        const meter = new SpeedMeter()
+        let lastMilestone = 0
+        photo = await uploadVideo(
+          albumId, video, startOrder + i,
+          (sent, total) => {
+            meter.push(sent)
+            const speed = meter.bps
+            opts.onItemProgress?.(item.id, total ? sent / total : 0)
+            r.live({ index: i + 1, count, name, phase: 'uploading', sent, total, speed, eta: speed ? (total - sent) / speed : undefined })
+            const pct = total ? Math.floor((sent / total) * 4) * 25 : 0   // hitos 25/50/75%
+            if (pct > lastMilestone && pct < 100) {
+              lastMilestone = pct
+              r.log(`${tag} ${pct}% · ${fmtBytes(sent)} / ${fmtBytes(total)} · ${fmtSpeed(speed)}`)
+            }
+          },
+          (text, kind) => r.log(`${tag} ${text}`, kind),
+        )
+        const secs = (performance.now() - started) / 1000
+        sentBytes += item.file.size
+        r.log(`${tag} ✓ ${name} uploaded in ${fmtDuration(secs)} · avg ${fmtSpeed(item.file.size / Math.max(secs, 0.001))}`, 'ok')
       } else {
+        r.live({ index: i + 1, count, name, phase: 'resizing' })
         const prepared = await prepareImage(item.file)
         onStatus(item.id, 'uploading')
+        const size = prepared.full.size + prepared.thumb.size
+        r.live({ index: i + 1, count, name, phase: 'uploading' })
         photo = await uploadPhoto(albumId, prepared, startOrder + i)
+        sentBytes += size
+        r.log(`${tag} ✓ ${name} · ${fmtBytes(item.file.size)} → ${fmtBytes(size)} · ${fmtDuration((performance.now() - started) / 1000)}`, 'ok')
       }
       uploaded.push(photo)
       onStatus(item.id, 'done')
@@ -151,16 +211,27 @@ export async function uploadItems(albumId: string, items: UploadItem[], opts: Op
       const isChosen = item.id === coverId
       if (isChosen || (!hasCover && !coverIsFinal)) {
         // si la portada es un video, se usa su fotograma
+        r.live({ index: i + 1, count, name, phase: 'saving' })
         await updateAlbum(albumId, coverFor(photo))
+        r.log(`${tag} set as album cover`)
         hasCover = true
         if (isChosen) coverIsFinal = true
       }
     } catch (err) {
       failed++
-      onStatus(item.id, 'error', errorMessage(err, 'Upload failed'))
+      const msg = errorMessage(err, 'Upload failed')
+      onStatus(item.id, 'error', msg)
+      r.log(`${tag} ✗ ${name}: ${msg}`, 'error')
     }
   }
-  onProgress?.(items.length, items.length)
+  onProgress?.(count, count)
+  r.live(null)
+  const total = (performance.now() - t0) / 1000
+  r.log(
+    `Finished: ${count - failed} uploaded${failed ? `, ${failed} failed` : ''} · ${fmtBytes(sentBytes)} in ${fmtDuration(total)}`
+      + (total > 0 ? ` · avg ${fmtSpeed(sentBytes / total)}` : ''),
+    failed ? 'warn' : 'ok',
+  )
   return { uploaded, failed }
 }
 

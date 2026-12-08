@@ -19,7 +19,8 @@ export async function uploadResumable(
   path: string,
   file: Blob,
   contentType: string,
-  onProgress?: (fraction: number) => void,
+  onProgress?: (sent: number, total: number) => void,
+  onEvent?: (text: string, kind: 'info' | 'warn') => void,   // reintentos / reanudación (para el registro)
 ): Promise<void> {
   if (!supabase) throw new Error('Supabase is not configured')
   const { data: { session } } = await supabase.auth.getSession()
@@ -38,13 +39,23 @@ export async function uploadResumable(
       removeFingerprintOnSuccess: true,
       metadata: { bucketName: BUCKET, objectName: path, contentType, cacheControl: '31536000' },
       chunkSize: 6 * 1024 * 1024, // Supabase exige exactamente 6 MB
-      onProgress: (sent, total) => onProgress?.(total ? sent / total : 0),
+      onProgress: (sent, total) => onProgress?.(sent, total),
+      // Reintenta cortes de red y errores del servidor (5xx); no los 4xx (permisos, tamaño…)
+      onShouldRetry: (err, attempt) => {
+        const status = (err as tus.DetailedError).originalResponse?.getStatus?.()
+        const retry = !status || status >= 500 || status === 409 || status === 423
+        if (retry) onEvent?.(`Connection problem${status ? ` (HTTP ${status})` : ''} — retrying, attempt ${attempt + 1}/5…`, 'warn')
+        return retry
+      },
       onSuccess: () => resolve(),
       onError: err => reject(friendlyError(err)),
     })
     // si una subida anterior de este mismo archivo se cortó, continúa desde ahí
     upload.findPreviousUploads().then(previous => {
-      if (previous.length) upload.resumeFromPreviousUpload(previous[0])
+      if (previous.length) {
+        onEvent?.('Found an interrupted upload of this file — resuming where it stopped', 'info')
+        upload.resumeFromPreviousUpload(previous[0])
+      }
       upload.start()
     })
   })

@@ -3,10 +3,11 @@ import type { AlbumKind, Go, Photo } from '../types'
 import { albumKind, coverFor, deletePhoto, errorMessage, getAlbum, setAlbumPassword, updateAlbum } from '../lib/api'
 import { publicUrl } from '../lib/supabase'
 import { isVideoPath } from '../lib/media'
-import { makePreviews, skippedMessage, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
+import { countLabel, makePreviews, skippedMessage, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
 import { invalidateQueries, useQuery } from '../lib/useQuery'
 import { Button } from '../components/Button'
 import { AdminShell } from './AdminShell'
+import { UploadConsole, useUploadConsole } from './UploadConsole'
 import { AlbumPasswordField, CoverPreview, Dropzone, PhotoPickerGrid } from './UploadParts'
 import { Icon } from '../components/Icon'
 
@@ -22,6 +23,7 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
   const [busy, setBusy] = useState(false)
   const [newItems, setNewItems] = useState<UploadItem[]>([])
   const [newPassword, setNewPassword] = useState('')
+  const uc = useUploadConsole()
 
   // Rellena el formulario cuando llega el álbum
   useEffect(() => {
@@ -117,6 +119,7 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
         startOrder,
         hasCover: !!album.cover_path,
         onStatus: setStatus,
+        reporter: uc.reporter,
         onItemProgress: (id, progress) => setNewItems(prev => prev.map(i => (i.id === id ? { ...i, progress } : i))),
         onProgress: (d, t) => setMessage(`Uploading photo ${Math.min(d + 1, t)} of ${t}…`),
       })
@@ -173,10 +176,11 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
                   disabled
                 />
                 <div className="publish-actions">
-                  <Button onClick={uploadNew} icon="upload">{busy ? 'Uploading…' : `Upload ${newItems.length} photo(s)`}</Button>
+                  <Button onClick={uploadNew} icon="upload">{busy ? 'Uploading…' : `Upload ${countLabel(newItems)}`}</Button>
                 </div>
               </>
             )}
+            <UploadConsole lines={uc.lines} live={uc.live} busy={busy} onClear={uc.clear}/>
           </div>
         </section>
 

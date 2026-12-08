@@ -6,6 +6,7 @@ import { countLabel, makePreviews, skippedMessage, toItems, uploadItems, warnBef
 import { invalidateQueries } from '../lib/useQuery'
 import { Icon } from '../components/Icon'
 import { AdminShell } from './AdminShell'
+import { UploadConsole, useUploadConsole } from './UploadConsole'
 import { AccessPicker, AlbumPasswordField, CoverPreview, Dropzone, PhotoPickerGrid, type AlbumAccess } from './UploadParts'
 
 export function Upload({ go, email }: { go: Go; email?: string }) {
@@ -22,6 +23,8 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
   const [message, setMessage] = useState('')
   const [password, setPassword] = useState('')
   const [access, setAccess] = useState<AlbumAccess>('password')
+  const [finished, setFinished] = useState(false)
+  const uc = useUploadConsole()
 
   // Libera las previsualizaciones al salir y quita el aviso de cierre
   const itemsRef = useRef(items)
@@ -58,12 +61,18 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
     try {
       // Se crea como borrador, se protege con la contraseña (si se eligió) y solo
       // entonces se publica: así un álbum con contraseña nunca queda visible sin ella.
+      uc.clear()
+      uc.reporter.log(`Creating album “${form.title.trim()}” (${kind === 'drone' ? 'Drone' : 'Collections'})…`)
       const album = await createAlbum({ ...form, kind, is_published: false })
-      if (access === 'password') await setAlbumPassword(album.id, password.trim())
-      if (form.is_published) await updateAlbum(album.id, { is_published: true })
+      uc.reporter.log(`Album created · /albums/${album.slug}`, 'ok')
+      if (access === 'password') { await setAlbumPassword(album.id, password.trim()); uc.reporter.log('Password set', 'ok') }
+      else uc.reporter.log('Access: free (no password)')
+      if (form.is_published) { await updateAlbum(album.id, { is_published: true }); uc.reporter.log('Published', 'ok') }
+      else uc.reporter.log('Saved as draft')
       const { failed } = await uploadItems(album.id, items, {
         coverId,
         onStatus: setStatus,
+        reporter: uc.reporter,
         onItemProgress: (id, progress) => setItems(prev => prev.map(i => (i.id === id ? { ...i, progress } : i))),
         onProgress: (done, total) => { setProgress(done / total); setMessage(`Uploading photo ${Math.min(done + 1, total)} of ${total}…`) },
       })
@@ -72,7 +81,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
         setMessage(`Album created, but ${failed} photo(s) failed. Open it in “Edit” to add them again.`)
       } else {
         setMessage('Album uploaded!')
-        setTimeout(() => go('admin'), 900)
+        setFinished(true)
       }
     } catch (err) {
       setMessage(errorMessage(err, 'Could not create the album'))
@@ -118,6 +127,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
               />
             </>
           )}
+          <UploadConsole lines={uc.lines} live={uc.live} busy={busy} onClear={uc.clear}/>
         </section>
 
         <aside className="upload-details">
@@ -154,9 +164,13 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
           {message && <p className="upload-message" role="status">{message}</p>}
           {busy && <p className="upload-warning">Keep this tab open until the upload finishes.</p>}
           <div className="publish-actions">
-            <button type="submit" className="btn btn-solid" disabled={busy}>
-              {busy ? 'Uploading…' : 'Upload album'} <Icon name="upload" size={17}/>
-            </button>
+            {finished ? (
+              <button type="button" className="btn btn-solid" onClick={() => go('admin')}>← Back to albums</button>
+            ) : (
+              <button type="submit" className="btn btn-solid" disabled={busy}>
+                {busy ? 'Uploading…' : 'Upload album'} <Icon name="upload" size={17}/>
+              </button>
+            )}
           </div>
         </aside>
       </form>

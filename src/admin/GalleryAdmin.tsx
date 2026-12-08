@@ -7,6 +7,7 @@ import { invalidateQueries, useQuery } from '../lib/useQuery'
 import { Button } from '../components/Button'
 import { Icon } from '../components/Icon'
 import { AdminShell } from './AdminShell'
+import { UploadConsole, useUploadConsole } from './UploadConsole'
 import { Dropzone, PhotoPickerGrid } from './UploadParts'
 import { GALLERY_CATEGORIES } from '../data/gallery'
 
@@ -20,6 +21,7 @@ export function GalleryAdmin({ go, email }: { go: Go; email?: string }) {
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(0)
   const [message, setMessage] = useState('')
+  const uc = useUploadConsole()
 
   // Lista fija + cualquier categoría antigua que ya tenga alguna foto (para no perderla)
   const categories = useMemo(() => {
@@ -55,6 +57,7 @@ export function GalleryAdmin({ go, email }: { go: Go; email?: string }) {
     try {
       const { failed } = await uploadGalleryItems(pending, meta, {
         onStatus: setStatus,
+        reporter: uc.reporter,
         onProgress: (d, t) => { setProgress(d / t); setMessage(`Uploading photo ${Math.min(d + 1, t)} of ${t}…`) },
       })
       invalidateQueries()
@@ -113,6 +116,7 @@ export function GalleryAdmin({ go, email }: { go: Go; email?: string }) {
               />
             </>
           )}
+          <UploadConsole lines={uc.lines} live={uc.live} busy={busy} onClear={uc.clear}/>
         </section>
 
         <aside className="upload-details">
