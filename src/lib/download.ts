@@ -1,6 +1,7 @@
 import { zipSync, type Zippable } from 'fflate'
 import type { Photo } from '../types'
 import { imageUrl } from './supabase'
+import { extensionOf } from './media'
 
 /** Guarda un Blob como archivo en el dispositivo del visitante. */
 export function saveBlob(blob: Blob, filename: string) {
@@ -39,7 +40,7 @@ export async function downloadPhotos(
     onProgress?.(0, 1)
     const bytes = await fetchBytes(items[0].photo)
     onProgress?.(1, 1)
-    saveBlob(new Blob([bytes], { type: 'image/jpeg' }), items[0].name)
+    saveBlob(new Blob([bytes], { type: items[0].name.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg' }), items[0].name)
     return
   }
 
@@ -61,6 +62,6 @@ export async function downloadPhotos(
   saveBlob(new Blob([zipped], { type: 'application/zip' }), `${zipName}.zip`)
 }
 
-/** Nombre de archivo de una foto dentro de un álbum: thanksgiving-007.jpg */
-export const photoFileName = (albumSlug: string, index: number) =>
-  `${albumSlug}-${String(index + 1).padStart(3, '0')}.jpg`
+/** Nombre de archivo dentro de un álbum: thanksgiving-007.jpg (o .mp4 si es video) */
+export const photoFileName = (albumSlug: string, index: number, path = '') =>
+  `${albumSlug}-${String(index + 1).padStart(3, '0')}.${extensionOf(path)}`

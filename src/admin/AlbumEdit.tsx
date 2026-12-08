@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { AlbumKind, Go, Photo } from '../types'
-import { albumKind, deletePhoto, errorMessage, getAlbum, setAlbumPassword, updateAlbum } from '../lib/api'
+import { albumKind, coverFor, deletePhoto, errorMessage, getAlbum, setAlbumPassword, updateAlbum } from '../lib/api'
 import { publicUrl } from '../lib/supabase'
-import { makePreviews, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
+import { isVideoPath } from '../lib/media'
+import { makePreviews, skippedMessage, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
 import { invalidateQueries, useQuery } from '../lib/useQuery'
 import { Button } from '../components/Button'
 import { AdminShell } from './AdminShell'
@@ -76,7 +77,7 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
     })
 
   const setCover = (p: Photo) =>
-    act('Updating cover…', () => updateAlbum(album.id, { cover_path: p.path, cover_thumb_path: p.thumb_path }))
+    act('Updating cover…', () => updateAlbum(album.id, coverFor(p)))
 
   const removePhoto = (p: Photo) => {
     if (!confirm('Delete this photo from the album?')) return
@@ -92,10 +93,11 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
 
   // ---- Añadir fotos al álbum existente ----
   const addFiles = (list: FileList) => {
-    const { items, skipped } = toItems(list)
-    if (skipped) setMessage(`${skipped} file(s) skipped (not an image or too large).`)
+    const { items, skipped, tooBigVideos } = toItems(list, { allowVideo: true })
+    const skippedMsg = skippedMessage(skipped, tooBigVideos)
+    if (skippedMsg) setMessage(skippedMsg)
     setNewItems(prev => [...prev, ...items])
-    makePreviews(items, (id, url) => setNewItems(prev => prev.map(i => (i.id === id ? { ...i, preview: url } : i))))
+    makePreviews(items, (id, url, warning) => setNewItems(prev => prev.map(i => (i.id === id ? { ...i, preview: url, warning } : i))))
   }
   const setStatus = (id: string, status: UploadStatus, err?: string) =>
     setNewItems(prev => prev.map(i => (i.id === id ? { ...i, status, error: err } : i)))
@@ -145,7 +147,7 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
           </div>
           {photos.length === 0 && <p className="admin-note">This album has no photos yet.</p>}
           <PhotoPickerGrid
-            photos={photos.map(p => ({ id: p.id, src: publicUrl(p.thumb_path) }))}
+            photos={photos.map(p => ({ id: p.id, src: publicUrl(p.thumb_path), isVideo: isVideoPath(p.path) }))}
             coverId={coverPhoto?.id ?? null}
             onCover={id => { const p = photos.find(x => x.id === id); if (p) setCover(p) }}
             onRemove={id => { const p = photos.find(x => x.id === id); if (p) removePhoto(p) }}
@@ -153,11 +155,11 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
           />
 
           <div className="edit-add">
-            <Dropzone onFiles={addFiles} disabled={busy} compact/>
+            <Dropzone onFiles={addFiles} disabled={busy} compact allowVideo/>
             {newItems.length > 0 && (
               <>
                 <PhotoPickerGrid
-                  photos={newItems.map(i => ({ id: i.id, src: i.preview, status: i.status, error: i.error }))}
+                  photos={newItems.map(i => ({ id: i.id, src: i.preview, status: i.status, error: i.error, isVideo: i.isVideo, warning: i.warning }))}
                   coverId={null}
                   onCover={() => {}}
                   onRemove={id => setNewItems(prev => prev.filter(i => i.id !== id))}

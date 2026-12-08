@@ -1,18 +1,29 @@
 import { BUCKET, supabase } from './supabase'
 import type { Album, AlbumKind, GalleryPhoto, Photo } from '../types'
+import { isVideoPath } from './media'
 
 // ---------------------------------------------------------------------
 //  Lectura (web pública y admin)
 // ---------------------------------------------------------------------
 
 type AlbumRow = Album & { first?: { path: string; thumb_path: string }[] }
+/**
+ * Rutas de portada para una foto o video del álbum. Un video no se puede
+ * mostrar como imagen: su portada es el fotograma guardado como miniatura.
+ */
+export const coverFor = (p: { path: string; thumb_path: string }) => ({
+  cover_path: isVideoPath(p.path) ? p.thumb_path : p.path,
+  cover_thumb_path: p.thumb_path,
+})
+
 // Si el álbum no tiene portada, usa su primera foto (solo visible si no tiene contraseña)
 const withCover = (row: AlbumRow): Album => {
   const { first, ...album } = row
+  const fallback = first?.[0] ? coverFor(first[0]) : null
   return {
     ...album,
-    cover_path: album.cover_path ?? first?.[0]?.path ?? null,
-    cover_thumb_path: album.cover_thumb_path ?? first?.[0]?.thumb_path ?? null,
+    cover_path: album.cover_path ?? fallback?.cover_path ?? null,
+    cover_thumb_path: album.cover_thumb_path ?? fallback?.cover_thumb_path ?? null,
   }
 }
 
@@ -87,7 +98,7 @@ export async function getAlbum(slug: string, password?: string): Promise<{ album
   return {
     album: {
       ...album,
-      cover_path: album.cover_path ?? photos?.[0]?.path ?? null,
+      cover_path: album.cover_path ?? (photos?.[0] ? coverFor(photos[0]).cover_path : null),
       cover_thumb_path: album.cover_thumb_path ?? photos?.[0]?.thumb_path ?? null,
     },
     photos: photos?.map(p => ({ ...p, album: meta })) ?? null,
@@ -168,6 +179,44 @@ export async function updateAlbum(id: string, patch: Partial<Omit<Album, 'id' | 
   if (!supabase) throw new Error('Supabase is not configured')
   const { error } = await supabase.from('albums').update(patch).eq('id', id)
   if (error) throw isMissingKind(error) ? new Error(DRONE_NOT_SET_UP) : error
+}
+
+/**
+ * Sube un video (.mp4 / .mov) y su fotograma de portada, y crea su fila.
+ * Se guarda siempre como .mp4 (video/mp4): los .mov H.264 son el mismo formato
+ * por dentro y así Chrome y Android también los reproducen.
+ */
+export async function uploadVideo(
+  albumId: string,
+  video: { file: Blob; poster: Blob; width: number; height: number },
+  sortOrder: number,
+): Promise<Photo> {
+  if (!supabase) throw new Error('Supabase is not configured')
+  const name = crypto.randomUUID()
+  const path = `albums/${albumId}/${name}.mp4`
+  const thumbPath = `albums/${albumId}/${name}-thumb.jpg`
+
+  const up1 = await supabase.storage.from(BUCKET).upload(path, video.file, { contentType: 'video/mp4', cacheControl: '31536000', upsert: false })
+  if (up1.error) {
+    const msg = errorMessage(up1.error)
+    throw /size|large|413|exceed/i.test(msg) ? new Error('Video is larger than the 50 MB limit of the free Supabase plan.') : up1.error
+  }
+  const up2 = await supabase.storage.from(BUCKET).upload(thumbPath, video.poster, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false })
+  if (up2.error) {
+    await supabase.storage.from(BUCKET).remove([path])
+    throw up2.error
+  }
+
+  const { data, error } = await supabase
+    .from('photos')
+    .insert({ album_id: albumId, path, thumb_path: thumbPath, width: video.width, height: video.height, sort_order: sortOrder })
+    .select()
+    .single()
+  if (error) {
+    await supabase.storage.from(BUCKET).remove([path, thumbPath])
+    throw error
+  }
+  return data as Photo
 }
 
 /** Sube las dos versiones de una foto a Storage y crea su fila. */

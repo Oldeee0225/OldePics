@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { AlbumKind, Go } from '../types'
 import { createAlbum, errorMessage, setAlbumPassword, updateAlbum } from '../lib/api'
-import { makePreviews, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
+import { countLabel, makePreviews, skippedMessage, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
 import { invalidateQueries } from '../lib/useQuery'
 import { Icon } from '../components/Icon'
 import { AdminShell } from './AdminShell'
@@ -28,10 +28,10 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
   useEffect(() => () => { itemsRef.current.forEach(i => URL.revokeObjectURL(i.preview)); warnBeforeUnload(false) }, [])
 
   const add = (list: FileList) => {
-    const { items: next, skipped } = toItems(list)
-    setMessage(skipped ? `${skipped} file(s) skipped (not an image or too large).` : '')
+    const { items: next, skipped, tooBigVideos } = toItems(list, { allowVideo: true })
+    setMessage(skippedMessage(skipped, tooBigVideos))
     setItems(prev => [...prev, ...next])
-    makePreviews(next, (id, url) => setItems(prev => prev.map(i => (i.id === id ? { ...i, preview: url } : i))))
+    makePreviews(next, (id, url, warning) => setItems(prev => prev.map(i => (i.id === id ? { ...i, preview: url, warning } : i))))
     if (!coverId && next[0]) setCoverId(next[0].id)
   }
 
@@ -100,15 +100,15 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
 
       <form className="upload-layout" onSubmit={submit}>
         <section>
-          <Dropzone onFiles={add} disabled={busy} compact={items.length > 0}/>
+          <Dropzone onFiles={add} disabled={busy} compact={items.length > 0} allowVideo/>
           {items.length > 0 && (
             <>
               <div className="upload-summary">
-                <span>{items.length} photos{busy || done ? ` · ${done} uploaded` : ''}</span>
+                <span>{countLabel(items)}{busy || done ? ` · ${done} uploaded` : ''}</span>
                 {busy && <i style={{ ['--p' as string]: `${progress * 100}%` }}/>}
               </div>
               <PhotoPickerGrid
-                photos={items.map(i => ({ id: i.id, src: i.preview, status: i.status, error: i.error }))}
+                photos={items.map(i => ({ id: i.id, src: i.preview, status: i.status, error: i.error, isVideo: i.isVideo, warning: i.warning }))}
                 coverId={coverId}
                 onCover={setCoverId}
                 onRemove={removeItem}

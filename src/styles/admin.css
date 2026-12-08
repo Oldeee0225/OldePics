@@ -552,3 +552,33 @@
 @media (max-width: 620px) {
   .album-tabs button { flex: 1; justify-content: center; padding: 10px 8px; font-size: 11px; }
 }
+
+/* ---------- Videos en la subida ---------- */
+.video-badge {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+  background: rgba(23, 23, 23, 0.8);
+}
+.video-warning {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 30px;
+  padding: 4px 6px;
+  font-size: 8px;
+  line-height: 1.3;
+  text-align: center;
+  color: #7a3a2e;
+  background: #fbeee9;
+  border: 1px solid #efc9bd;
+  cursor: help;
+}

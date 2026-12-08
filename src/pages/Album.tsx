@@ -120,7 +120,7 @@ function AlbumPhotos({ album, photos, openPhoto }: { album: AlbumT; photos: Phot
     if (busy || list.length === 0) return
     setError('')
     // nombres según la posición en el álbum: thanksgiving-001.jpg…
-    const items = list.map(p => ({ photo: p, name: photoFileName(album.slug, photos.indexOf(p)) }))
+    const items = list.map(p => ({ photo: p, name: photoFileName(album.slug, photos.indexOf(p), p.path) }))
     const zipName = list.length === photos.length ? album.slug : `${album.slug}-${list.length}-photos`
     try {
       await downloadPhotos(items, zipName, (done, total) => setProgress({ done, total }))

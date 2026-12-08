@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { Photo } from '../types'
 import { imageUrl } from '../lib/supabase'
+import { extensionOf, isVideoPath } from '../lib/media'
 import { formatMonth, pad2 } from '../lib/format'
 import { copyLink } from '../utils/share'
 import { Button } from './Button'
@@ -39,6 +40,7 @@ export function PhotoViewer({ photos, index, setIndex, close }: Props) {
   if (!p) return null
   const title = p.title ?? p.album?.title ?? 'Untitled'
   const src = imageUrl(p.path)
+  const video = isVideoPath(p.path)
 
   const download = async () => {
     // fetch + blob para que descargue en vez de abrir otra pestaña
@@ -46,7 +48,7 @@ export function PhotoViewer({ photos, index, setIndex, close }: Props) {
       const blob = await fetch(src).then(r => r.blob())
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
-      a.download = `${(p.album?.slug ?? 'oldepics')}-${pad2(index + 1)}.jpg`
+      a.download = `${(p.album?.slug ?? 'oldepics')}-${pad2(index + 1)}.${extensionOf(p.path)}`
       a.click()
       URL.revokeObjectURL(a.href)
     } catch {
@@ -66,7 +68,23 @@ export function PhotoViewer({ photos, index, setIndex, close }: Props) {
 
       <div className="viewer-stage">
         {photos.length > 1 && <button className="viewer-nav prev" onClick={() => nav(-1)} aria-label="Previous">←</button>}
-        <img src={src} alt={title} width={p.width} height={p.height}/>
+        {video ? (
+          // key: al pasar de un video a otro, el reproductor empieza de cero
+          <video
+            key={p.id}
+            src={src}
+            poster={imageUrl(p.thumb_path)}
+            controls
+            playsInline
+            preload="metadata"
+            width={p.width}
+            height={p.height}
+          >
+            Your browser can’t play this video.
+          </video>
+        ) : (
+          <img src={src} alt={title} width={p.width} height={p.height}/>
+        )}
         {photos.length > 1 && <button className="viewer-nav next" onClick={() => nav(1)} aria-label="Next">→</button>}
       </div>
 
@@ -78,7 +96,7 @@ export function PhotoViewer({ photos, index, setIndex, close }: Props) {
         <dl>
           {p.album?.location && <div><dt>Location</dt><dd>{p.album.location}</dd></div>}
           <div><dt>Original size</dt><dd>{p.width} × {p.height}</dd></div>
-          <div><dt>Format</dt><dd>JPEG</dd></div>
+          <div><dt>Format</dt><dd>{video ? 'MP4 video' : 'JPEG'}</dd></div>
           <div><dt>License</dt><dd>Personal use</dd></div>
         </dl>
         <div className="viewer-actions">

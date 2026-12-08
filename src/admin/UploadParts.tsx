@@ -33,10 +33,14 @@ export function AlbumPasswordField({ value, onChange, disabled, required, placeh
   )
 }
 import { MAX_MB, type UploadItem } from '../lib/upload'
+import { VIDEO_MAX_MB } from '../lib/media'
 import { Icon } from '../components/Icon'
 
 /** Zona para soltar o elegir fotos. */
-export function Dropzone({ onFiles, disabled, compact = false }: { onFiles: (f: FileList) => void; disabled?: boolean; compact?: boolean }) {
+export function Dropzone({ onFiles, disabled, compact = false, allowVideo = false }: {
+  onFiles: (f: FileList) => void; disabled?: boolean; compact?: boolean
+  allowVideo?: boolean       // álbumes: también .mp4 / .mov
+}) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <div
@@ -45,17 +49,17 @@ export function Dropzone({ onFiles, disabled, compact = false }: { onFiles: (f: 
       onDrop={e => { e.preventDefault(); if (!disabled) onFiles(e.dataTransfer.files) }}
       onClick={() => !disabled && input.current?.click()}
     >
-      <input ref={input} type="file" accept="image/*" multiple hidden
+      <input ref={input} type="file" accept={allowVideo ? 'image/*,video/mp4,video/quicktime,.mp4,.mov' : 'image/*'} multiple hidden
         onChange={e => { if (e.target.files) onFiles(e.target.files); e.target.value = '' }}/>
       <span><Icon name="upload" size={compact ? 20 : 26}/></span>
-      <h3>{compact ? 'Add more photos' : 'Drop your photographs here'}</h3>
+      <h3>{compact ? (allowVideo ? 'Add more photos or videos' : 'Add more photos') : (allowVideo ? 'Drop your photos and videos here' : 'Drop your photographs here')}</h3>
       <p>or <u>browse files</u> from your computer</p>
-      {!compact && <small>JPEG or PNG · up to {MAX_MB} MB each</small>}
+      {!compact && <small>{allowVideo ? `Photos: JPEG or PNG up to ${MAX_MB} MB · Videos: MP4 or MOV up to ${VIDEO_MAX_MB} MB` : `JPEG or PNG · up to ${MAX_MB} MB each`}</small>}
     </div>
   )
 }
 
-interface GridPhoto { id: string; src: string; status?: UploadItem['status']; error?: string }
+interface GridPhoto { id: string; src: string; status?: UploadItem['status']; error?: string; isVideo?: boolean; warning?: string }
 
 /**
  * Cuadrícula de fotos con selector de portada.
@@ -78,6 +82,8 @@ export function PhotoPickerGrid({
         return (
           <div key={p.id} className={`upload-thumb ${p.status ?? ''} ${isCover ? 'is-cover' : ''}`}>
             {p.src ? <img src={p.src} alt="" loading="lazy"/> : <span className="thumb-loading"><i className="mini-loader"/></span>}
+            {p.isVideo && <span className="video-badge" aria-label="Video"><Icon name="play" size={11}/> Video</span>}
+            {p.warning && <span className="video-warning" title={p.warning}>Format may not play</span>}
             {pickCover && (isCover
               ? <span className="cover-badge"><Icon name="check" size={12}/> Cover</span>
               : !disabled && <button type="button" className="set-cover" onClick={() => onCover(p.id)}>Set as cover</button>)}

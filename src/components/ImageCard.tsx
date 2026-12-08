@@ -1,6 +1,7 @@
 import type { Photo } from '../types'
 import { imageUrl } from '../lib/supabase'
 import { orientation } from '../lib/format'
+import { isVideoPath } from '../lib/media'
 import { Icon } from './Icon'
 
 interface Props {
@@ -24,6 +25,7 @@ export function ImageCard({ photo, open, label, selectMode, selected, onToggle }
     >
       <img src={imageUrl(photo.thumb_path)} alt={photo.title ?? photo.album?.title ?? ''} loading="lazy"/>
       <span className="image-shade"/>
+      {isVideoPath(photo.path) && <span className="card-play" aria-label="Video"><Icon name="play" size={18}/></span>}
       {selectMode
         ? <span className="select-check" aria-hidden="true">{selected && <Icon name="check" size={16}/>}</span>
         : (

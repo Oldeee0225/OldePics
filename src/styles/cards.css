@@ -75,3 +75,24 @@
   .masonry .portrait { grid-row: span 50; }
   .masonry .landscape { grid-row: span 30; }
 }
+
+/* ---------- Videos ---------- */
+.image-card .card-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding-left: 3px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  color: #111;
+  background: rgba(242, 239, 232, 0.88);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  transition: transform 0.3s, background 0.3s;
+  pointer-events: none;
+}
+.image-card:hover .card-play { transform: translate(-50%, -50%) scale(1.08); background: #fff; }
+.image-card.is-selectable .card-play { width: 44px; height: 44px; }
