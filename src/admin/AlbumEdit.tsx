@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import type { Go, Photo } from '../types'
-import { deletePhoto, errorMessage, getAlbum, setAlbumPassword, updateAlbum } from '../lib/api'
+import type { AlbumKind, Go, Photo } from '../types'
+import { albumKind, deletePhoto, errorMessage, getAlbum, setAlbumPassword, updateAlbum } from '../lib/api'
 import { publicUrl } from '../lib/supabase'
 import { makePreviews, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
 import { invalidateQueries, useQuery } from '../lib/useQuery'
@@ -16,7 +16,7 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
   const album = data?.album
   const photos = data?.photos ?? []
 
-  const [form, setForm] = useState({ title: '', description: '', location: '', shot_on: '', is_published: false })
+  const [form, setForm] = useState({ title: '', description: '', location: '', shot_on: '', is_published: false, kind: 'collection' as AlbumKind })
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [newItems, setNewItems] = useState<UploadItem[]>([])
@@ -30,6 +30,7 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
       location: album.location ?? '',
       shot_on: album.shot_on ?? '',
       is_published: album.is_published,
+      kind: albumKind(album),
     })
   }, [album?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -63,6 +64,8 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
       location: form.location.trim() || null,
       shot_on: form.shot_on || null,
       is_published: form.is_published,
+      // la sección solo se envía si cambió (así funciona aunque falte la columna)
+      ...(form.kind !== albumKind(album) && { kind: form.kind }),
     }))
   }
 
@@ -130,7 +133,7 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
         <div>
           <button className="back-admin" onClick={() => go('admin')}>← Albums</button>
           <h1>{album.title}</h1>
-          <p>{photos.length} photos · {album.is_published ? 'Published' : 'Draft'}</p>
+          <p>{albumKind(album) === 'drone' ? 'Drone' : 'Collections'} · {photos.length} photos · {album.is_published ? 'Published' : 'Draft'}</p>
         </div>
         <Button variant="outline" onClick={() => openAlbum(album.slug)} icon="eye">View album</Button>
       </div>
@@ -171,6 +174,12 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
         <form className="upload-details" onSubmit={saveDetails}>
           <CoverPreview src={album.cover_path ? publicUrl(album.cover_thumb_path ?? album.cover_path) : null}/>
           <h2>Album details</h2>
+          <label>Section
+            <select value={form.kind} disabled={busy} onChange={e => setForm(f => ({ ...f, kind: e.target.value as AlbumKind }))}>
+              <option value="collection">Collections</option>
+              <option value="drone">Drone</option>
+            </select>
+          </label>
           <label>Title *<input required {...field('title')}/></label>
           <label>Description<textarea rows={3} {...field('description')}/></label>
           <label>Location<input {...field('location')}/></label>

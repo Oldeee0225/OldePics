@@ -17,6 +17,7 @@ export function Footer({ go }: { go: Go }) {
           <b>Explore</b>
           <Link to={PATHS.gallery}>Gallery</Link>
           <Link to={PATHS.collections}>Collections</Link>
+          <Link to={PATHS.drone}>Drone</Link>
           <Link to={PATHS.about}>About</Link>
         </div>
         <div>

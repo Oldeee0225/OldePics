@@ -11,7 +11,7 @@ import { Header } from './components/Header'
 import { Button } from './components/Button'
 import { Home } from './pages/Home'
 import { Gallery } from './pages/Gallery'
-import { Collections } from './pages/Collections'
+import { Collections, Drone } from './pages/Collections'
 import { Album } from './pages/Album'
 import { About } from './pages/About'
 import { Login } from './pages/Login'
@@ -44,6 +44,7 @@ export default function App() {
         <Route path="/" element={<Home go={go} openAlbum={openAlbum}/>}/>
         <Route path="/gallery" element={<Gallery go={go} openPhoto={openPhoto}/>}/>
         <Route path="/collections" element={<Collections go={go} openAlbum={openAlbum}/>}/>
+        <Route path="/drone" element={<Drone go={go} openAlbum={openAlbum}/>}/>
         <Route path="/albums/:slug" element={<AlbumRoute go={go} openPhoto={openPhoto}/>}/>
         <Route path="/about" element={<About go={go}/>}/>
         <Route path="/login" element={session ? <Navigate to="/admin" replace/> : <Login go={go}/>}/>

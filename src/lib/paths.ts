@@ -12,6 +12,8 @@ export const PATHS: Record<Page, string> = {
   upload: '/admin/new',
   edit: '/admin',
   adminGallery: '/admin/gallery',
+  drone: '/drone',
+  uploadDrone: '/admin/new?section=drone',
 }
 
 export const albumPath = (slug: string) => `/albums/${slug}`

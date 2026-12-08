@@ -1,6 +1,9 @@
-export type Page = 'home' | 'gallery' | 'collections' | 'album' | 'about' | 'login' | 'admin' | 'upload' | 'edit' | 'adminGallery'
+export type Page = 'home' | 'gallery' | 'collections' | 'album' | 'about' | 'login' | 'admin' | 'upload' | 'edit' | 'adminGallery' | 'drone' | 'uploadDrone'
 
 export type Go = (page: Page) => void
+
+/** Sección del álbum en la web */
+export type AlbumKind = 'collection' | 'drone'
 
 /** Fila de la tabla `albums` (+ número de fotos) */
 export interface Album {
@@ -14,6 +17,7 @@ export interface Album {
   cover_thumb_path: string | null
   is_published: boolean
   is_protected: boolean           // pide contraseña para ver las fotos
+  kind?: AlbumKind                // sección: Collections o Drone (sin columna aún → 'collection')
   sort_order: number
   created_at: string
   photo_count: number

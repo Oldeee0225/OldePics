@@ -1,5 +1,5 @@
 import { BUCKET, supabase } from './supabase'
-import type { Album, GalleryPhoto, Photo } from '../types'
+import type { Album, AlbumKind, GalleryPhoto, Photo } from '../types'
 
 // ---------------------------------------------------------------------
 //  Lectura (web pública y admin)
@@ -16,8 +16,22 @@ const withCover = (row: AlbumRow): Album => {
   }
 }
 
-/** Álbumes ordenados. Por defecto solo los publicados. */
-export async function listAlbums({ includeDrafts = false } = {}): Promise<Album[]> {
+/** Sección de un álbum ('collection' si la columna aún no existe en Supabase). */
+export const albumKind = (a: Pick<Album, 'kind'>): AlbumKind => a.kind ?? 'collection'
+
+export const DRONE_NOT_SET_UP =
+  'The Drone section is not set up in Supabase yet: run supabase/drone.sql in the SQL Editor, then try again.'
+// columna 'kind' inexistente (falta ejecutar supabase/drone.sql)
+const isMissingKind = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === 'PGRST204' || e.code === '42703') && /kind/.test(e.message ?? '')
+
+/** Álbumes de una sección (o de todas si no se indica). Por defecto solo los publicados. */
+export async function listAlbums({ includeDrafts = false, kind }: { includeDrafts?: boolean; kind?: AlbumKind } = {}): Promise<Album[]> {
+  const all = await listAllAlbums(includeDrafts)
+  return kind ? all.filter(a => albumKind(a) === kind) : all
+}
+
+async function listAllAlbums(includeDrafts: boolean): Promise<Album[]> {
   if (!supabase) return []
   let q = supabase
     .from('albums')
@@ -122,6 +136,7 @@ export interface NewAlbum {
   location?: string
   shot_on?: string
   is_published: boolean
+  kind?: AlbumKind
 }
 
 export async function createAlbum(input: NewAlbum): Promise<Album> {
@@ -140,17 +155,19 @@ export async function createAlbum(input: NewAlbum): Promise<Album> {
       location: input.location?.trim() || null,
       shot_on: input.shot_on || null,
       is_published: input.is_published,
+      // solo se envía para Drone: así Collections funciona aunque falte la columna
+      ...(input.kind === 'drone' && { kind: 'drone' }),
     })
     .select()
     .single()
-  if (error) throw error
+  if (error) throw isMissingKind(error) ? new Error(DRONE_NOT_SET_UP) : error
   return { ...(data as Omit<Album, 'photo_count'>), photo_count: 0 }
 }
 
 export async function updateAlbum(id: string, patch: Partial<Omit<Album, 'id' | 'photo_count'>>) {
   if (!supabase) throw new Error('Supabase is not configured')
   const { error } = await supabase.from('albums').update(patch).eq('id', id)
-  if (error) throw error
+  if (error) throw isMissingKind(error) ? new Error(DRONE_NOT_SET_UP) : error
 }
 
 /** Sube las dos versiones de una foto a Storage y crea su fila. */

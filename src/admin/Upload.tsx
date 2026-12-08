@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import type { Go } from '../types'
+import { useSearchParams } from 'react-router-dom'
+import type { AlbumKind, Go } from '../types'
 import { createAlbum, errorMessage, setAlbumPassword, updateAlbum } from '../lib/api'
 import { makePreviews, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
 import { invalidateQueries } from '../lib/useQuery'
@@ -10,6 +11,11 @@ import { AlbumPasswordField, CoverPreview, Dropzone, PhotoPickerGrid } from './U
 export function Upload({ go, email }: { go: Go; email?: string }) {
   const [items, setItems] = useState<UploadItem[]>([])
   const [coverId, setCoverId] = useState<string | null>(null)
+  // Sección del álbum: /admin/new?section=drone abre directamente con Drone elegido
+  const [params] = useSearchParams()
+  const [kind, setKind] = useState<AlbumKind>(params.get('section') === 'drone' ? 'drone' : 'collection')
+  // si se llega desde el botón “New drone album” estando ya en esta página
+  useEffect(() => { if (params.get('section') === 'drone') setKind('drone') }, [params])
   const [form, setForm] = useState({ title: '', description: '', location: '', shot_on: '', is_published: true })
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -51,7 +57,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
     try {
       // Se crea como borrador, se protege con la contraseña y solo entonces se publica:
       // así nunca queda visible sin contraseña.
-      const album = await createAlbum({ ...form, is_published: false })
+      const album = await createAlbum({ ...form, kind, is_published: false })
       await setAlbumPassword(album.id, password.trim())
       if (form.is_published) await updateAlbum(album.id, { is_published: true })
       const { failed } = await uploadItems(album.id, items, {
@@ -87,7 +93,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
       <div className="admin-top">
         <div>
           <button className="back-admin" onClick={() => go('admin')}>← Albums</button>
-          <h1>New album</h1>
+          <h1>{kind === 'drone' ? 'New drone album' : 'New album'}</h1>
           <p>Upload a complete album. Photos are resized automatically before uploading.</p>
         </div>
       </div>
@@ -115,6 +121,13 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
         <aside className="upload-details">
           <CoverPreview src={cover?.preview ?? null}/>
           <h2>Album details</h2>
+          <label>Section
+            <select value={kind} disabled={busy} onChange={e => setKind(e.target.value as AlbumKind)}>
+              <option value="collection">Collections</option>
+              <option value="drone">Drone</option>
+            </select>
+            <small className="field-hint">Where the album appears on the site.</small>
+          </label>
           <label>Title *<input required placeholder="e.g. Rainy season" {...field('title')}/></label>
           <label>Description<textarea rows={3} placeholder="A few words about this album…" {...field('description')}/></label>
           <label>Location<input placeholder="e.g. Boquete, Panamá" {...field('location')}/></label>

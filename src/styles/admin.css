@@ -518,3 +518,37 @@
   border: 1px solid #efc9bd;
 }
 .setup-warning svg { flex-shrink: 0; margin-top: 2px; }
+
+/* ---------- Pestañas de álbumes (All / Collections / Drone) ---------- */
+.album-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0 4px; }
+.album-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #666;
+  border: 1px solid #e2e2df;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.album-tabs button span { font-size: 9px; color: #999; }
+.album-tabs button:hover { border-color: #171717; color: #171717; }
+.album-tabs button.active { background: #171717; color: #fff; border-color: #171717; }
+.album-tabs button.active span { color: #bbb; }
+.kind-tag {
+  margin-left: 4px;
+  padding: 2px 7px;
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #3d5a73;
+  background: #e8eff5;
+  border-radius: 20px;
+}
+@media (max-width: 620px) {
+  .album-tabs button { flex: 1; justify-content: center; padding: 10px 8px; font-size: 11px; }
+}

@@ -16,7 +16,7 @@ interface Props { go: Go; openAlbum: OpenAlbum }
 
 export function Home({ go, openAlbum }: Props) {
   usePageMeta(null)
-  const { data: albums = [], loading, error } = useQuery('albums', () => listAlbums())
+  const { data: albums = [], loading, error } = useQuery('albums:collection', () => listAlbums({ kind: 'collection' }))
 
   return (
     <>

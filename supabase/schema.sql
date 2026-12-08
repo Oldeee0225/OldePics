@@ -203,3 +203,15 @@ create policy "admin write gallery photos" on public.gallery_photos
 
 -- Los archivos van al mismo bucket "photos" (carpeta gallery/), que ya
 -- permite subir y borrar al admin con las políticas de schema.sql.
+
+-- =====================================================================
+--  Sección Drone (también por separado en drone.sql)
+-- =====================================================================
+alter table public.albums
+  add column if not exists kind text not null default 'collection';
+
+alter table public.albums drop constraint if exists albums_kind_check;
+alter table public.albums
+  add constraint albums_kind_check check (kind in ('collection', 'drone'));
+
+create index if not exists albums_kind_idx on public.albums (kind, is_published);

@@ -45,6 +45,10 @@ const PAGES: Record<string, Partial<Meta>> = {
     image: `${SITE}/img/featured/004-1600.jpg`, imageWidth: 1600, imageHeight: 1067,
     imageAlt: 'Stream flowing over rocks in the jungle',
   },
+  '/drone': {
+    title: 'Drone — OldePics',
+    description: 'Aerial photography by Oldemar Gonzalez — places seen from above.',
+  },
   '/about': {
     title: 'About — OldePics',
     description: 'Oldemar Gonzalez — an amateur photographer learning to see, one photo at a time.',

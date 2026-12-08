@@ -19,6 +19,7 @@ export function Header({ go }: { go: Go }) {
       <nav className={open ? 'open' : ''}>
         {link('gallery', 'Gallery')}
         {link('collections', 'Collections')}
+        {link('drone', 'Drone')}
         {link('about', 'About')}
         <div className="mobile-social"><SocialLinks showLabels/></div>
       </nav>

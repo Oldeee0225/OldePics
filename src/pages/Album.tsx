@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Album as AlbumT, Go, OpenPhoto, Photo } from '../types'
 import { downloadPhotos, photoFileName } from '../lib/download'
-import { getAlbum, WrongPasswordError } from '../lib/api'
+import { albumKind, getAlbum, WrongPasswordError } from '../lib/api'
 import { useQuery } from '../lib/useQuery'
 import { usePageMeta } from '../lib/meta'
 import { publicUrl } from '../lib/supabase'
@@ -204,7 +204,9 @@ function AlbumHero({ album, go }: { album: AlbumT; go: Go }) {
       {album.cover_path && <img src={publicUrl(album.cover_path)} alt=""/>}
       <div className="hero-shade"/>
       <div>
-        <button className="back-link" onClick={() => go('collections')}>← All collections</button>
+        {albumKind(album) === 'drone'
+          ? <button className="back-link" onClick={() => go('drone')}>← All drone albums</button>
+          : <button className="back-link" onClick={() => go('collections')}>← All collections</button>}
         {meta && <span className="eyebrow">{meta}</span>}
         <h1>{album.title}</h1>
         <span>{album.is_protected && <Icon name="lock" size={12}/>} {album.photo_count} photographs</span>

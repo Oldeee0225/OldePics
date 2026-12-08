@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import type { Album, Go, OpenAlbum } from '../types'
+import type { Album, AlbumKind, Go, OpenAlbum } from '../types'
 import { site } from '../data/site'
-import { deleteAlbum, errorMessage, listAlbums, updateAlbum } from '../lib/api'
+import { albumKind, deleteAlbum, errorMessage, listAlbums, updateAlbum } from '../lib/api'
 import { invalidateQueries, useQuery } from '../lib/useQuery'
 import { publicUrl } from '../lib/supabase'
 import { formatMonth } from '../lib/format'
@@ -17,6 +17,10 @@ const greeting = () => {
 export function Dashboard({ go, email, openAlbum, editAlbum }: { go: Go; email?: string; openAlbum: OpenAlbum; editAlbum: OpenAlbum }) {
   const { data: albums = [], loading, error } = useQuery('admin:albums', () => listAlbums({ includeDrafts: true }))
   const [busyId, setBusyId] = useState<string | null>(null)
+  // Pestañas: todas / Collections / Drone
+  const [tab, setTab] = useState<'all' | AlbumKind>('all')
+  const count = (k: AlbumKind) => albums.filter(a => albumKind(a) === k).length
+  const shown = tab === 'all' ? albums : albums.filter(a => albumKind(a) === tab)
 
   const published = albums.filter(a => a.is_published).length
   const totalPhotos = albums.reduce((n, a) => n + a.photo_count, 0)
@@ -51,6 +55,7 @@ export function Dashboard({ go, email, openAlbum, editAlbum }: { go: Go; email?:
         </div>
         <div className="admin-top-actions">
           <Button variant="outline" onClick={() => go('adminGallery')} icon="image">Upload to gallery</Button>
+          <Button variant="outline" onClick={() => go('uploadDrone')} icon="upload">New drone album</Button>
           <Button onClick={() => go('upload')} icon="upload">New album</Button>
         </div>
       </div>
@@ -69,6 +74,13 @@ export function Dashboard({ go, email, openAlbum, editAlbum }: { go: Go; email?:
         <div className="panel-head">
           <div><h2>Albums</h2><p>Drafts are only visible to you</p></div>
         </div>
+        <div className="album-tabs" role="tablist">
+          {([['all', 'All', albums.length], ['collection', 'Collections', count('collection')], ['drone', 'Drone', count('drone')]] as const).map(([k, label, n]) => (
+            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>
+              {label} <span>{n}</span>
+            </button>
+          ))}
+        </div>
 
         {loading && <p className="admin-note">Loading…</p>}
         {error && <p className="form-error">{error.message}</p>}
@@ -80,11 +92,14 @@ export function Dashboard({ go, email, openAlbum, editAlbum }: { go: Go; email?:
         )}
 
         <div className="album-list">
-          {albums.map(a => (
+          {shown.map(a => (
             <div key={a.id} className={busyId === a.id ? 'is-busy' : ''}>
               {a.cover_thumb_path ? <img src={publicUrl(a.cover_thumb_path)} alt=""/> : <span className="thumb-ph"/>}
               <span>
-                <b>{a.title} {a.is_protected && <Icon name="lock" size={11}/>}</b>
+                <b>
+                  {a.title} {a.is_protected && <Icon name="lock" size={11}/>}
+                  {albumKind(a) === 'drone' && <i className="kind-tag">Drone</i>}
+                </b>
                 <small>{[a.location, formatMonth(a.shot_on), `${a.photo_count} photos`].filter(Boolean).join(' · ')}</small>
               </span>
               <em className={a.is_published ? '' : 'draft'}>{a.is_published ? 'Published' : 'Draft'}</em>
