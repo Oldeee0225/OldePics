@@ -44,7 +44,10 @@ export async function uploadResumable(
         apikey: anonKey,
         'x-upsert': 'false',
       },
-      uploadDataDuringCreation: true,
+      // false: la petición inicial va SIN datos. Así, si el archivo supera el límite de
+      // Supabase, el servidor responde un 413 limpio al momento (con datos, cortaba la
+      // conexión a mitad y el navegador lo veía como un "fallo de red" que reintentaba).
+      uploadDataDuringCreation: false,
       removeFingerprintOnSuccess: true,
       metadata: { bucketName: BUCKET, objectName: path, contentType, cacheControl: '31536000' },
       chunkSize: 6 * 1024 * 1024, // Supabase exige exactamente 6 MB
@@ -52,12 +55,14 @@ export async function uploadResumable(
       // Reintenta cortes de red y errores del servidor (5xx); no los 4xx (permisos, tamaño…)
       onShouldRetry: (err, attempt) => {
         const status = (err as tus.DetailedError).originalResponse?.getStatus?.()
+        // nunca reintentar "demasiado grande": no se va a arreglar solo
+        if (status === 413 || /413|Maximum size exceeded/i.test(String(err.message))) return false
         const retry = !status || status >= 500 || status === 409 || status === 423
         if (retry) onEvent?.(`Connection problem${status ? ` (HTTP ${status})` : ''} — retrying, attempt ${attempt + 1}/5…`, 'warn')
         return retry
       },
       onSuccess: () => { done(); resolve() },
-      onError: err => { done(); reject(friendlyError(err)) },
+      onError: err => { done(); reject(friendlyError(err, file.size)) },
     })
     // si una subida anterior de este mismo archivo se cortó, continúa desde ahí
     upload.findPreviousUploads().then(previous => {
@@ -76,10 +81,14 @@ export class UploadCancelledError extends Error {
 }
 export const isCancelled = (e: unknown) => e instanceof UploadCancelledError
 
-function friendlyError(err: Error): Error {
+function friendlyError(err: Error, size: number): Error {
   const msg = err.message ?? ''
   if (/413|too large|exceed|maximum allowed size/i.test(msg)) {
-    return new Error('The video is larger than the upload limit configured in Supabase (Storage → Settings → Upload file size limit).')
+    const mb = Math.round(size / (1024 * 1024))
+    return new Error(
+      `This video (${mb} MB) is larger than the upload limit set in Supabase. ` +
+      'Raise it in Supabase → Storage → Settings → “Upload file size limit” (e.g. 1 GB) and try again.',
+    )
   }
   if (/401|403|jwt|unauthor/i.test(msg)) return new Error('Not allowed to upload: sign in again and retry.')
   return new Error(msg.split('\n')[0] || 'Upload failed')
