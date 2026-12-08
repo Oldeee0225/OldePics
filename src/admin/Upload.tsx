@@ -6,7 +6,7 @@ import { countLabel, makePreviews, skippedMessage, toItems, uploadItems, warnBef
 import { invalidateQueries } from '../lib/useQuery'
 import { Icon } from '../components/Icon'
 import { AdminShell } from './AdminShell'
-import { AlbumPasswordField, CoverPreview, Dropzone, PhotoPickerGrid } from './UploadParts'
+import { AccessPicker, AlbumPasswordField, CoverPreview, Dropzone, PhotoPickerGrid, type AlbumAccess } from './UploadParts'
 
 export function Upload({ go, email }: { go: Go; email?: string }) {
   const [items, setItems] = useState<UploadItem[]>([])
@@ -21,6 +21,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
   const [progress, setProgress] = useState(0)
   const [message, setMessage] = useState('')
   const [password, setPassword] = useState('')
+  const [access, setAccess] = useState<AlbumAccess>('password')
 
   // Libera las previsualizaciones al salir y quita el aviso de cierre
   const itemsRef = useRef(items)
@@ -50,15 +51,15 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
     e.preventDefault()
     if (!form.title.trim()) return setMessage('Give the album a title.')
     if (items.length === 0) return setMessage('Add at least one photo.')
-    if (password.trim().length < 4) return setMessage('Set a password of at least 4 characters.')
+    if (access === 'password' && password.trim().length < 4) return setMessage('Set a password of at least 4 characters.')
     setBusy(true)
     warnBeforeUnload(true)
     setMessage('Creating album…')
     try {
-      // Se crea como borrador, se protege con la contraseña y solo entonces se publica:
-      // así nunca queda visible sin contraseña.
+      // Se crea como borrador, se protege con la contraseña (si se eligió) y solo
+      // entonces se publica: así un álbum con contraseña nunca queda visible sin ella.
       const album = await createAlbum({ ...form, kind, is_published: false })
-      await setAlbumPassword(album.id, password.trim())
+      if (access === 'password') await setAlbumPassword(album.id, password.trim())
       if (form.is_published) await updateAlbum(album.id, { is_published: true })
       const { failed } = await uploadItems(album.id, items, {
         coverId,
@@ -132,10 +133,18 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
           <label>Description<textarea rows={3} placeholder="A few words about this album…" {...field('description')}/></label>
           <label>Location<input placeholder="e.g. Boquete, Panamá" {...field('location')}/></label>
           <label>Date<input type="date" {...field('shot_on')}/></label>
-          <label>Album password *
-            <AlbumPasswordField value={password} onChange={setPassword} disabled={busy} required/>
-            <small className="field-hint">Visitors need it to open the album. Share it with the people in the photos.</small>
-          </label>
+          <div className="field-group">
+            <span className="field-label">Access</span>
+            <AccessPicker value={access} onChange={setAccess} disabled={busy}/>
+          </div>
+          {access === 'password' ? (
+            <label>Album password *
+              <AlbumPasswordField value={password} onChange={setPassword} disabled={busy} required/>
+              <small className="field-hint">Visitors need it to open the album. Share it with the people in the photos.</small>
+            </label>
+          ) : (
+            <p className="field-hint access-note">Free album: anyone can see and download the photos. You can add a password later in Edit.</p>
+          )}
           <label className="toggle-row">
             <span><b>Publish now</b><small>If off, the album is saved as a draft</small></span>
             <input type="checkbox" checked={form.is_published} disabled={busy}

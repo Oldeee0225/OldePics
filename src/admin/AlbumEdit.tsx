@@ -76,6 +76,12 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
       setNewPassword('')
     })
 
+  // Contraseña vacía = quitarla: el álbum pasa a ser libre
+  const removePassword = () => {
+    if (!confirm(`Remove the password from “${album.title}”? Anyone will be able to see and download its photos.`)) return
+    act('Removing password…', () => setAlbumPassword(album.id, ''))
+  }
+
   const setCover = (p: Photo) =>
     act('Updating cover…', () => updateAlbum(album.id, coverFor(p)))
 
@@ -197,9 +203,10 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
           </div>
 
           <div className="password-box">
-            <h3>Album password</h3>
-            <p className={album.is_protected ? 'pw-status on' : 'pw-status off'}>
-              <Icon name="lock" size={13}/> {album.is_protected ? 'Protected — visitors need the password' : 'Not protected — anyone can see the photos'}
+            <h3>Access</h3>
+            <p className={album.is_protected ? 'pw-status on' : 'pw-status free'}>
+              <Icon name={album.is_protected ? 'lock' : 'eye'} size={13}/>
+              {album.is_protected ? 'Password — visitors need the password' : 'Free — anyone can see the photos'}
             </p>
             <AlbumPasswordField
               value={newPassword}
@@ -208,8 +215,13 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
               placeholder={album.is_protected ? 'New password' : 'Set a password'}
             />
             <button type="button" className="btn btn-outline" disabled={busy || newPassword.trim().length < 4} onClick={savePassword}>
-              {album.is_protected ? 'Change password' : 'Protect album'}
+              <Icon name="lock" size={15}/> {album.is_protected ? 'Change password' : 'Add password'}
             </button>
+            {album.is_protected && (
+              <button type="button" className="btn btn-ghost make-free" disabled={busy} onClick={removePassword}>
+                Remove password (make it free)
+              </button>
+            )}
           </div>
         </form>
       </div>

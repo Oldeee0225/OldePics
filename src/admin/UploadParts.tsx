@@ -1,5 +1,35 @@
 import { useRef, useState } from 'react'
 
+export type AlbumAccess = 'free' | 'password'
+
+/** Selector de acceso del álbum: libre o con contraseña. */
+export function AccessPicker({ value, onChange, disabled }: {
+  value: AlbumAccess; onChange: (v: AlbumAccess) => void; disabled?: boolean
+}) {
+  const options: [AlbumAccess, string, string][] = [
+    ['free', 'Free', 'Anyone can see the photos'],
+    ['password', 'Password', 'Visitors need the password'],
+  ]
+  return (
+    <div className="access-picker" role="radiogroup" aria-label="Album access">
+      {options.map(([v, label, hint]) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={value === v}
+          className={value === v ? 'active' : ''}
+          disabled={disabled}
+          onClick={() => onChange(v)}
+        >
+          <b>{v === 'password' && <Icon name="lock" size={12}/>} {label}</b>
+          <small>{hint}</small>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /** Campo de contraseña del álbum, con botón para mostrarla y generar una. */
 export function AlbumPasswordField({ value, onChange, disabled, required, placeholder }: {
   value: string; onChange: (v: string) => void; disabled?: boolean; required?: boolean; placeholder?: string
