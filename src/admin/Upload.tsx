@@ -64,6 +64,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
       const { failed } = await uploadItems(album.id, items, {
         coverId,
         onStatus: setStatus,
+        onItemProgress: (id, progress) => setItems(prev => prev.map(i => (i.id === id ? { ...i, progress } : i))),
         onProgress: (done, total) => { setProgress(done / total); setMessage(`Uploading photo ${Math.min(done + 1, total)} of ${total}…`) },
       })
       invalidateQueries()
@@ -109,7 +110,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
                 {busy && <i style={{ ['--p' as string]: `${progress * 100}%` }}/>}
               </div>
               <PhotoPickerGrid
-                photos={items.map(i => ({ id: i.id, src: i.preview, status: i.status, error: i.error, isVideo: i.isVideo, warning: i.warning }))}
+                photos={items.map(i => ({ id: i.id, src: i.preview, status: i.status, error: i.error, isVideo: i.isVideo, warning: i.warning, progress: i.progress }))}
                 coverId={coverId}
                 onCover={setCoverId}
                 onRemove={removeItem}

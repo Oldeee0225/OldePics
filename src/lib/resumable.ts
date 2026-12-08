@@ -1,0 +1,60 @@
+import * as tus from 'tus-js-client'
+import { BUCKET, supabase } from './supabase'
+
+/**
+ * Subida "resumable" (protocolo TUS) para archivos grandes, como videos.
+ * Envía el archivo en trozos de 6 MB (el tamaño que exige Supabase); si la
+ * conexión se corta, reintenta y continúa donde iba en vez de empezar de cero.
+ */
+
+const url = import.meta.env.VITE_SUPABASE_URL ?? ''
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY ?? ''
+// https://<ref>.supabase.co → https://<ref>.storage.supabase.co (host directo, más rápido para archivos grandes)
+const projectRef = url.match(/^https:\/\/([^.]+)\.supabase\.co/)?.[1]
+const ENDPOINT = projectRef
+  ? `https://${projectRef}.storage.supabase.co/storage/v1/upload/resumable`
+  : `${url}/storage/v1/upload/resumable`
+
+export async function uploadResumable(
+  path: string,
+  file: Blob,
+  contentType: string,
+  onProgress?: (fraction: number) => void,
+): Promise<void> {
+  if (!supabase) throw new Error('Supabase is not configured')
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) throw new Error('Your session expired: sign in again and retry.')
+
+  await new Promise<void>((resolve, reject) => {
+    const upload = new tus.Upload(file, {
+      endpoint: ENDPOINT,
+      retryDelays: [0, 3000, 5000, 10000, 20000],
+      headers: {
+        authorization: `Bearer ${session.access_token}`,
+        apikey: anonKey,
+        'x-upsert': 'false',
+      },
+      uploadDataDuringCreation: true,
+      removeFingerprintOnSuccess: true,
+      metadata: { bucketName: BUCKET, objectName: path, contentType, cacheControl: '31536000' },
+      chunkSize: 6 * 1024 * 1024, // Supabase exige exactamente 6 MB
+      onProgress: (sent, total) => onProgress?.(total ? sent / total : 0),
+      onSuccess: () => resolve(),
+      onError: err => reject(friendlyError(err)),
+    })
+    // si una subida anterior de este mismo archivo se cortó, continúa desde ahí
+    upload.findPreviousUploads().then(previous => {
+      if (previous.length) upload.resumeFromPreviousUpload(previous[0])
+      upload.start()
+    })
+  })
+}
+
+function friendlyError(err: Error): Error {
+  const msg = err.message ?? ''
+  if (/413|too large|exceed|maximum allowed size/i.test(msg)) {
+    return new Error('The video is larger than the upload limit configured in Supabase (Storage → Settings → Upload file size limit).')
+  }
+  if (/401|403|jwt|unauthor/i.test(msg)) return new Error('Not allowed to upload: sign in again and retry.')
+  return new Error(msg.split('\n')[0] || 'Upload failed')
+}

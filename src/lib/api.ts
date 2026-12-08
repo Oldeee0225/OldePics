@@ -1,6 +1,7 @@
 import { BUCKET, supabase } from './supabase'
 import type { Album, AlbumKind, GalleryPhoto, Photo } from '../types'
 import { isVideoPath } from './media'
+import { uploadResumable } from './resumable'
 
 // ---------------------------------------------------------------------
 //  Lectura (web pública y admin)
@@ -190,17 +191,15 @@ export async function uploadVideo(
   albumId: string,
   video: { file: Blob; poster: Blob; width: number; height: number },
   sortOrder: number,
+  onProgress?: (fraction: number) => void,
 ): Promise<Photo> {
   if (!supabase) throw new Error('Supabase is not configured')
   const name = crypto.randomUUID()
   const path = `albums/${albumId}/${name}.mp4`
   const thumbPath = `albums/${albumId}/${name}-thumb.jpg`
 
-  const up1 = await supabase.storage.from(BUCKET).upload(path, video.file, { contentType: 'video/mp4', cacheControl: '31536000', upsert: false })
-  if (up1.error) {
-    const msg = errorMessage(up1.error)
-    throw /size|large|413|exceed/i.test(msg) ? new Error('Video is larger than the 50 MB limit of the free Supabase plan.') : up1.error
-  }
+  // El video va por subida "resumable" (por partes, con progreso y reintentos)
+  await uploadResumable(path, video.file, 'video/mp4', onProgress)
   const up2 = await supabase.storage.from(BUCKET).upload(thumbPath, video.poster, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false })
   if (up2.error) {
     await supabase.storage.from(BUCKET).remove([path])

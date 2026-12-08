@@ -1,9 +1,10 @@
 // Videos en los álbumes (.mp4 y .mov).
-// Supabase gratis acepta archivos de hasta 50 MB: es el límite de cada video.
+// Límite por video (plan Pro de Supabase). Debe ser ≤ al "Upload file size limit"
+// configurado en Supabase → Storage → Settings, o la subida será rechazada.
 // Los videos se reconocen por la extensión del archivo guardado, así que no
 // hace falta ninguna columna nueva en la base de datos.
 
-export const VIDEO_MAX_MB = 50
+export const VIDEO_MAX_MB = 1024
 
 const VIDEO_EXT = /\.(mp4|m4v|mov|webm)$/i
 
@@ -112,3 +113,6 @@ function placeholderPoster(): Promise<Blob> {
   return new Promise((resolve, reject) =>
     canvas.toBlob(b => (b ? resolve(b) : reject(new Error('poster'))), 'image/jpeg', 0.85))
 }
+
+/** "1 GB" / "500 MB" para mostrar el límite */
+export const VIDEO_MAX_LABEL = VIDEO_MAX_MB >= 1024 ? `${VIDEO_MAX_MB / 1024} GB` : `${VIDEO_MAX_MB} MB`

@@ -117,6 +117,7 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
         startOrder,
         hasCover: !!album.cover_path,
         onStatus: setStatus,
+        onItemProgress: (id, progress) => setNewItems(prev => prev.map(i => (i.id === id ? { ...i, progress } : i))),
         onProgress: (d, t) => setMessage(`Uploading photo ${Math.min(d + 1, t)} of ${t}…`),
       })
       newItems.forEach(i => URL.revokeObjectURL(i.preview))
@@ -165,7 +166,7 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
             {newItems.length > 0 && (
               <>
                 <PhotoPickerGrid
-                  photos={newItems.map(i => ({ id: i.id, src: i.preview, status: i.status, error: i.error, isVideo: i.isVideo, warning: i.warning }))}
+                  photos={newItems.map(i => ({ id: i.id, src: i.preview, status: i.status, error: i.error, isVideo: i.isVideo, warning: i.warning, progress: i.progress }))}
                   coverId={null}
                   onCover={() => {}}
                   onRemove={id => setNewItems(prev => prev.filter(i => i.id !== id))}

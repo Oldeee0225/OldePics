@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { Photo } from '../types'
-import { imageUrl } from '../lib/supabase'
+import { downloadUrl, imageUrl } from '../lib/supabase'
+import { triggerDownload } from '../lib/download'
 import { extensionOf, isVideoPath } from '../lib/media'
 import { formatMonth, pad2 } from '../lib/format'
 import { copyLink } from '../utils/share'
@@ -43,7 +44,10 @@ export function PhotoViewer({ photos, index, setIndex, close }: Props) {
   const video = isVideoPath(p.path)
 
   const download = async () => {
-    // fetch + blob para que descargue en vez de abrir otra pestaña
+    const filename = `${(p.album?.slug ?? 'oldepics')}-${pad2(index + 1)}.${extensionOf(p.path)}`
+    // videos: descarga directa desde el servidor (pueden pesar cientos de MB)
+    if (video) return triggerDownload(downloadUrl(p.path, filename))
+    // fotos: fetch + blob para que descargue en vez de abrir otra pestaña
     try {
       const blob = await fetch(src).then(r => r.blob())
       const a = document.createElement('a')

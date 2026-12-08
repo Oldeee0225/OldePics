@@ -1,7 +1,7 @@
 import type { Photo } from '../types'
 import { coverFor, errorMessage, updateAlbum, uploadGalleryPhoto, uploadPhoto, uploadVideo } from './api'
 import { prepareImage } from './image'
-import { isVideoFile, prepareVideo, VIDEO_MAX_MB } from './media'
+import { isVideoFile, prepareVideo, VIDEO_MAX_LABEL, VIDEO_MAX_MB } from './media'
 
 export type UploadStatus = 'ready' | 'processing' | 'uploading' | 'done' | 'error'
 
@@ -12,6 +12,7 @@ export interface UploadItem {
   status: UploadStatus
   error?: string
   isVideo: boolean
+  progress?: number        // 0–1 mientras sube un video grande
   warning?: string         // p. ej. video H.265 que muchos navegadores no reproducen
 }
 
@@ -48,7 +49,7 @@ export function toItems(
 /** Mensaje de los archivos descartados al elegirlos (vacío si no hay). */
 export function skippedMessage(skipped: number, tooBigVideos: number) {
   const parts: string[] = []
-  if (tooBigVideos) parts.push(`${tooBigVideos} video(s) over ${VIDEO_MAX_MB} MB skipped (free Supabase plan limit)`)
+  if (tooBigVideos) parts.push(`${tooBigVideos} video(s) over ${VIDEO_MAX_LABEL} skipped (upload limit)`)
   if (skipped) parts.push(`${skipped} file(s) skipped (not a supported image/video or too large)`)
   return parts.length ? parts.join('. ') + '.' : ''
 }
@@ -115,6 +116,7 @@ interface Options {
   hasCover?: boolean               // el álbum ya tiene portada (al añadir fotos)
   onStatus: (id: string, status: UploadStatus, error?: string) => void
   onProgress?: (done: number, total: number) => void
+  onItemProgress?: (id: string, fraction: number) => void   // progreso de cada video
 }
 
 /**
@@ -137,7 +139,7 @@ export async function uploadItems(albumId: string, items: UploadItem[], opts: Op
       if (item.isVideo) {
         const video = await prepareVideo(item.file)
         onStatus(item.id, 'uploading')
-        photo = await uploadVideo(albumId, video, startOrder + i)
+        photo = await uploadVideo(albumId, video, startOrder + i, f => opts.onItemProgress?.(item.id, f))
       } else {
         const prepared = await prepareImage(item.file)
         onStatus(item.id, 'uploading')

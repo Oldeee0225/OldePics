@@ -21,3 +21,14 @@ export function publicUrl(path: string | null | undefined): string {
   if (!path || !supabase) return ''
   return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
 }
+
+/**
+ * URL que el navegador descarga directamente como archivo (Supabase añade
+ * "Content-Disposition: attachment"). Para videos grandes: no pasan por la
+ * memoria del navegador.
+ */
+export function downloadUrl(path: string, filename: string): string {
+  if (!path) return ''
+  if (path.startsWith('/') || path.startsWith('http') || !supabase) return path
+  return supabase.storage.from(BUCKET).getPublicUrl(path, { download: filename }).data.publicUrl
+}

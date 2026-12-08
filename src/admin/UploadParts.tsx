@@ -63,7 +63,7 @@ export function AlbumPasswordField({ value, onChange, disabled, required, placeh
   )
 }
 import { MAX_MB, type UploadItem } from '../lib/upload'
-import { VIDEO_MAX_MB } from '../lib/media'
+import { VIDEO_MAX_LABEL } from '../lib/media'
 import { Icon } from '../components/Icon'
 
 /** Zona para soltar o elegir fotos. */
@@ -84,12 +84,16 @@ export function Dropzone({ onFiles, disabled, compact = false, allowVideo = fals
       <span><Icon name="upload" size={compact ? 20 : 26}/></span>
       <h3>{compact ? (allowVideo ? 'Add more photos or videos' : 'Add more photos') : (allowVideo ? 'Drop your photos and videos here' : 'Drop your photographs here')}</h3>
       <p>or <u>browse files</u> from your computer</p>
-      {!compact && <small>{allowVideo ? `Photos: JPEG or PNG up to ${MAX_MB} MB · Videos: MP4 or MOV up to ${VIDEO_MAX_MB} MB` : `JPEG or PNG · up to ${MAX_MB} MB each`}</small>}
+      {!compact && <small>{allowVideo ? `Photos: JPEG or PNG up to ${MAX_MB} MB · Videos: MP4 or MOV up to ${VIDEO_MAX_LABEL}` : `JPEG or PNG · up to ${MAX_MB} MB each`}</small>}
     </div>
   )
 }
 
-interface GridPhoto { id: string; src: string; status?: UploadItem['status']; error?: string; isVideo?: boolean; warning?: string }
+interface GridPhoto {
+  id: string; src: string; status?: UploadItem['status']; error?: string
+  isVideo?: boolean; warning?: string
+  progress?: number          // 0–1 mientras sube un video
+}
 
 /**
  * Cuadrícula de fotos con selector de portada.
@@ -119,7 +123,9 @@ export function PhotoPickerGrid({
               : !disabled && <button type="button" className="set-cover" onClick={() => onCover(p.id)}>Set as cover</button>)}
             {p.status && p.status !== 'ready' && (
               <span className="thumb-status" title={p.error}>
-                {p.status === 'done' ? <Icon name="check" size={14}/> : p.status === 'error' ? '!' : <i className="mini-loader"/>}
+                {p.status === 'done' ? <Icon name="check" size={14}/> : p.status === 'error' ? '!'
+                  : p.status === 'uploading' && p.progress !== undefined ? <b className="thumb-pct">{Math.round(p.progress * 100)}%</b>
+                  : <i className="mini-loader"/>}
               </span>
             )}
             {onRemove && !disabled && (!p.status || p.status === 'ready') && (
