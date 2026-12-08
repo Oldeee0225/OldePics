@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { GalleryPhoto, Go } from '../types'
 import { deleteGalleryPhoto, errorMessage, GALLERY_NOT_SET_UP, galleryIsSetUp, listGalleryPhotos, updateGalleryPhoto } from '../lib/api'
 import { publicUrl } from '../lib/supabase'
-import { makePreviews, toItems, uploadGalleryItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
+import { countLabel, makePreviews, toItems, uploadGalleryItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
 import { invalidateQueries, useQuery } from '../lib/useQuery'
 import { Button } from '../components/Button'
 import { Icon } from '../components/Icon'
 import { AdminShell } from './AdminShell'
 import { UploadConsole, useUploadConsole } from './UploadConsole'
+import { fmtBytes } from '../lib/uploadLog'
 import { Dropzone, PhotoPickerGrid } from './UploadParts'
 import { GALLERY_CATEGORIES } from '../data/gallery'
 
@@ -37,6 +38,8 @@ export function GalleryAdmin({ go, email }: { go: Go; email?: string }) {
   const add = (list: FileList) => {
     const { items: next, skipped } = toItems(list)
     setMessage(skipped ? `${skipped} file(s) skipped (not an image or too large).` : '')
+    if (skipped) uc.reporter.log(`${skipped} file(s) skipped (not an image or too large)`, 'warn')
+    if (next.length) uc.reporter.log(`Added ${countLabel(next)} · ${fmtBytes(next.reduce((n, i) => n + i.file.size, 0))}`)
     setItems(prev => [...prev, ...next])
     makePreviews(next, (id, url) => setItems(prev => prev.map(i => (i.id === id ? { ...i, preview: url } : i))))
   }
@@ -54,15 +57,17 @@ export function GalleryAdmin({ go, email }: { go: Go; email?: string }) {
     if (pending.length === 0) return setMessage('Add some photos first.')
     setBusy(true)
     warnBeforeUnload(true)
+    const signal = uc.begin()
     try {
-      const { failed } = await uploadGalleryItems(pending, meta, {
+      const { failed, cancelled } = await uploadGalleryItems(pending, meta, {
+        signal,
         onStatus: setStatus,
         reporter: uc.reporter,
         onProgress: (d, t) => { setProgress(d / t); setMessage(`Uploading photo ${Math.min(d + 1, t)} of ${t}…`) },
       })
       invalidateQueries()
-      if (failed) {
-        setMessage(`${pending.length - failed} uploaded, ${failed} failed (marked in red). Press Upload again to retry them.`)
+      if (cancelled || failed) {
+        setMessage(cancelled ? 'Upload cancelled. Photos not uploaded stay in the list.' : `${pending.length - failed} uploaded, ${failed} failed (marked in red). Press Upload again to retry them.`)
         // quita de la lista las que ya subieron; deja las fallidas para reintentar
         setItems(prev => prev.filter(i => i.status !== 'done').map(i => ({ ...i, status: 'ready' as UploadStatus })))
       } else {
@@ -72,6 +77,7 @@ export function GalleryAdmin({ go, email }: { go: Go; email?: string }) {
       }
     } finally {
       setBusy(false)
+      uc.end()
       setProgress(0)
       warnBeforeUnload(false)
     }
@@ -116,7 +122,7 @@ export function GalleryAdmin({ go, email }: { go: Go; email?: string }) {
               />
             </>
           )}
-          <UploadConsole lines={uc.lines} live={uc.live} busy={busy} onClear={uc.clear}/>
+          <UploadConsole lines={uc.lines} live={uc.live} busy={busy} onClear={uc.clear} onCancel={uc.cancel} cancelling={uc.cancelling}/>
         </section>
 
         <aside className="upload-details">

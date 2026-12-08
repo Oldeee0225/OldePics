@@ -699,3 +699,20 @@
   .console-line .t { display: none; }
   .console-meter { width: 100%; flex-basis: 100%; }
 }
+
+/* Consola: espera y botón de cancelar */
+.console-line.idle .m { color: #6b726e; }
+.console-line .cursor { margin-left: 2px; color: #5ec26a; animation: console-blink 1s steps(2, start) infinite; }
+.console-bar .console-cancel {
+  padding: 3px 10px;
+  font-size: 10px;
+  text-decoration: none;
+  color: #f07b72;
+  border: 1px solid #5a2a26;
+  border-radius: 4px;
+  transition: background 0.2s, color 0.2s;
+}
+.console-bar .console-cancel:hover:not(:disabled) { background: #f07b72; color: #111; }
+.console-bar .console-cancel:disabled { opacity: 0.5; cursor: wait; }
+.btn.btn-danger { background: #fff; color: #b3402f; border-color: #e3b7ae; }
+.btn.btn-danger:hover:not(:disabled) { background: #b3402f; color: #fff; border-color: #b3402f; }

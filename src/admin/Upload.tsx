@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { fmtBytes } from '../lib/uploadLog'
 import type { AlbumKind, Go } from '../types'
 import { createAlbum, errorMessage, setAlbumPassword, updateAlbum } from '../lib/api'
 import { countLabel, makePreviews, skippedMessage, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
@@ -24,6 +25,8 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
   const [password, setPassword] = useState('')
   const [access, setAccess] = useState<AlbumAccess>('password')
   const [finished, setFinished] = useState(false)
+  const [cancelledSlug, setCancelledSlug] = useState<string | null>(null)   // álbum creado pero subida cancelada
+  const navigate = useNavigate()
   const uc = useUploadConsole()
 
   // Libera las previsualizaciones al salir y quita el aviso de cierre
@@ -33,9 +36,17 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
 
   const add = (list: FileList) => {
     const { items: next, skipped, tooBigVideos } = toItems(list, { allowVideo: true })
-    setMessage(skippedMessage(skipped, tooBigVideos))
+    const skippedMsg = skippedMessage(skipped, tooBigVideos)
+    setMessage(skippedMsg)
+    if (skippedMsg) uc.reporter.log(skippedMsg, 'warn')
+    if (next.length) {
+      uc.reporter.log(`Added ${countLabel(next)} · ${fmtBytes(next.reduce((n, i) => n + i.file.size, 0))}`)
+    }
     setItems(prev => [...prev, ...next])
-    makePreviews(next, (id, url, warning) => setItems(prev => prev.map(i => (i.id === id ? { ...i, preview: url, warning } : i))))
+    makePreviews(next, (id, url, warning) => {
+      setItems(prev => prev.map(i => (i.id === id ? { ...i, preview: url, warning } : i)))
+      if (warning) uc.reporter.log(`${next.find(i => i.id === id)?.file.name ?? 'A video'}: ${warning}`, 'warn')
+    })
     if (!coverId && next[0]) setCoverId(next[0].id)
   }
 
@@ -61,7 +72,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
     try {
       // Se crea como borrador, se protege con la contraseña (si se eligió) y solo
       // entonces se publica: así un álbum con contraseña nunca queda visible sin ella.
-      uc.clear()
+      const signal = uc.begin()
       uc.reporter.log(`Creating album “${form.title.trim()}” (${kind === 'drone' ? 'Drone' : 'Collections'})…`)
       const album = await createAlbum({ ...form, kind, is_published: false })
       uc.reporter.log(`Album created · /albums/${album.slug}`, 'ok')
@@ -69,7 +80,8 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
       else uc.reporter.log('Access: free (no password)')
       if (form.is_published) { await updateAlbum(album.id, { is_published: true }); uc.reporter.log('Published', 'ok') }
       else uc.reporter.log('Saved as draft')
-      const { failed } = await uploadItems(album.id, items, {
+      const { failed, cancelled, uploaded } = await uploadItems(album.id, items, {
+        signal,
         coverId,
         onStatus: setStatus,
         reporter: uc.reporter,
@@ -77,7 +89,10 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
         onProgress: (done, total) => { setProgress(done / total); setMessage(`Uploading photo ${Math.min(done + 1, total)} of ${total}…`) },
       })
       invalidateQueries()
-      if (failed) {
+      if (cancelled) {
+        setMessage(`Upload cancelled. The album was created with ${uploaded.length} file(s): add the rest from Edit.`)
+        setCancelledSlug(album.slug)
+      } else if (failed) {
         setMessage(`Album created, but ${failed} photo(s) failed. Open it in “Edit” to add them again.`)
       } else {
         setMessage('Album uploaded!')
@@ -87,6 +102,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
       setMessage(errorMessage(err, 'Could not create the album'))
     } finally {
       setBusy(false)
+      uc.end()
       warnBeforeUnload(false)
     }
   }
@@ -127,7 +143,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
               />
             </>
           )}
-          <UploadConsole lines={uc.lines} live={uc.live} busy={busy} onClear={uc.clear}/>
+          <UploadConsole lines={uc.lines} live={uc.live} busy={busy} onClear={uc.clear} onCancel={uc.cancel} cancelling={uc.cancelling}/>
         </section>
 
         <aside className="upload-details">
@@ -164,8 +180,14 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
           {message && <p className="upload-message" role="status">{message}</p>}
           {busy && <p className="upload-warning">Keep this tab open until the upload finishes.</p>}
           <div className="publish-actions">
-            {finished ? (
+            {cancelledSlug ? (
+              <button type="button" className="btn btn-solid" onClick={() => navigate(`/admin/albums/${cancelledSlug}`)}>Continue in Edit →</button>
+            ) : finished ? (
               <button type="button" className="btn btn-solid" onClick={() => go('admin')}>← Back to albums</button>
+            ) : busy ? (
+              <button type="button" className="btn btn-danger" onClick={uc.cancel} disabled={uc.cancelling}>
+                {uc.cancelling ? 'Cancelling…' : '■ Cancel upload'}
+              </button>
             ) : (
               <button type="submit" className="btn btn-solid" disabled={busy}>
                 {busy ? 'Uploading…' : 'Upload album'} <Icon name="upload" size={17}/>

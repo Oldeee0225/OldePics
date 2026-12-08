@@ -3,6 +3,7 @@ import { coverFor, errorMessage, updateAlbum, uploadGalleryPhoto, uploadPhoto, u
 import { prepareImage } from './image'
 import { isVideoFile, prepareVideo, VIDEO_MAX_LABEL, VIDEO_MAX_MB } from './media'
 import { fmtBytes, fmtDuration, fmtSpeed, SpeedMeter, type UploadReporter } from './uploadLog'
+import { isCancelled } from './resumable'
 
 export type UploadStatus = 'ready' | 'processing' | 'uploading' | 'done' | 'error'
 
@@ -91,15 +92,17 @@ export async function makePreviews(
 export async function uploadGalleryItems(
   items: UploadItem[],
   meta: { title?: string; category?: string },
-  opts: Pick<Options, 'onStatus' | 'onProgress' | 'reporter'>,
+  opts: Pick<Options, 'onStatus' | 'onProgress' | 'reporter' | 'signal'>,
 ) {
   const r = opts.reporter ?? noReporter
   let failed = 0
+  let cancelled = false
   let sentBytes = 0
   const t0 = performance.now()
   const count = items.length
   r.log(`Starting upload: ${countLabel(items)} · ${fmtBytes(items.reduce((n, i) => n + i.file.size, 0))} selected`)
   for (const [i, item] of items.entries()) {
+    if (opts.signal?.aborted) { cancelled = true; break }
     opts.onProgress?.(i, count)
     const tag = `[${i + 1}/${count}]`
     const name = item.file.name
@@ -116,6 +119,12 @@ export async function uploadGalleryItems(
       opts.onStatus(item.id, 'done')
       r.log(`${tag} ✓ ${name} · ${fmtBytes(item.file.size)} → ${fmtBytes(size)} · ${fmtDuration((performance.now() - started) / 1000)}`, 'ok')
     } catch (err) {
+      if (isCancelled(err)) {
+        opts.onStatus(item.id, 'ready')
+        r.log(`${tag} ⏹ ${name}: cancelled`, 'warn')
+        cancelled = true
+        break
+      }
       failed++
       const msg = errorMessage(err, 'Upload failed')
       opts.onStatus(item.id, 'error', msg)
@@ -125,8 +134,9 @@ export async function uploadGalleryItems(
   opts.onProgress?.(count, count)
   r.live(null)
   const total = (performance.now() - t0) / 1000
-  r.log(`Finished: ${count - failed} uploaded${failed ? `, ${failed} failed` : ''} · ${fmtBytes(sentBytes)} in ${fmtDuration(total)}`, failed ? 'warn' : 'ok')
-  return { failed }
+  if (cancelled) r.log(`Upload cancelled · ${fmtBytes(sentBytes)} sent in ${fmtDuration(total)} · files not uploaded stay in the list`, 'warn')
+  else r.log(`Finished: ${count - failed} uploaded${failed ? `, ${failed} failed` : ''} · ${fmtBytes(sentBytes)} in ${fmtDuration(total)}`, failed ? 'warn' : 'ok')
+  return { failed, cancelled }
 }
 
 interface Options {
@@ -137,6 +147,7 @@ interface Options {
   onProgress?: (done: number, total: number) => void
   onItemProgress?: (id: string, fraction: number) => void   // progreso de cada video
   reporter?: UploadReporter                                  // registro tipo terminal
+  signal?: AbortSignal                                       // botón "Cancel upload"
 }
 
 const noReporter: UploadReporter = { log: () => {}, live: () => {} }
@@ -153,6 +164,7 @@ export async function uploadItems(albumId: string, items: UploadItem[], opts: Op
   let coverIsFinal = false
   const uploaded: Photo[] = []
   let failed = 0
+  let cancelled = false
   let sentBytes = 0
   const t0 = performance.now()
   const count = items.length
@@ -160,6 +172,7 @@ export async function uploadItems(albumId: string, items: UploadItem[], opts: Op
   r.log(`Starting upload: ${countLabel(items)} · ${fmtBytes(items.reduce((n, i) => n + i.file.size, 0))} selected`)
 
   for (const [i, item] of items.entries()) {
+    if (opts.signal?.aborted) { cancelled = true; break }
     onProgress?.(i, count)
     const tag = `[${i + 1}/${count}]`
     const name = item.file.name
@@ -191,6 +204,7 @@ export async function uploadItems(albumId: string, items: UploadItem[], opts: Op
             }
           },
           (text, kind) => r.log(`${tag} ${text}`, kind),
+          opts.signal,
         )
         const secs = (performance.now() - started) / 1000
         sentBytes += item.file.size
@@ -218,6 +232,13 @@ export async function uploadItems(albumId: string, items: UploadItem[], opts: Op
         if (isChosen) coverIsFinal = true
       }
     } catch (err) {
+      if (isCancelled(err)) {
+        // el archivo a medias se descarta en el servidor; vuelve a "listo" para reintentar
+        onStatus(item.id, 'ready')
+        r.log(`${tag} ⏹ ${name}: cancelled — the partial upload was discarded`, 'warn')
+        cancelled = true
+        break
+      }
       failed++
       const msg = errorMessage(err, 'Upload failed')
       onStatus(item.id, 'error', msg)
@@ -227,12 +248,16 @@ export async function uploadItems(albumId: string, items: UploadItem[], opts: Op
   onProgress?.(count, count)
   r.live(null)
   const total = (performance.now() - t0) / 1000
-  r.log(
-    `Finished: ${count - failed} uploaded${failed ? `, ${failed} failed` : ''} · ${fmtBytes(sentBytes)} in ${fmtDuration(total)}`
-      + (total > 0 ? ` · avg ${fmtSpeed(sentBytes / total)}` : ''),
-    failed ? 'warn' : 'ok',
-  )
-  return { uploaded, failed }
+  if (cancelled) {
+    r.log(`Upload cancelled · ${uploaded.length} uploaded, ${count - uploaded.length - failed} not uploaded · ${fmtBytes(sentBytes)} sent in ${fmtDuration(total)}`, 'warn')
+  } else {
+    r.log(
+      `Finished: ${count - failed} uploaded${failed ? `, ${failed} failed` : ''} · ${fmtBytes(sentBytes)} in ${fmtDuration(total)}`
+        + (total > 0 ? ` · avg ${fmtSpeed(sentBytes / total)}` : ''),
+      failed ? 'warn' : 'ok',
+    )
+  }
+  return { uploaded, failed, cancelled }
 }
 
 /** Mientras `active` sea true, el navegador avisa antes de cerrar o recargar la pestaña. */

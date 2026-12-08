@@ -8,6 +8,7 @@ import { invalidateQueries, useQuery } from '../lib/useQuery'
 import { Button } from '../components/Button'
 import { AdminShell } from './AdminShell'
 import { UploadConsole, useUploadConsole } from './UploadConsole'
+import { fmtBytes } from '../lib/uploadLog'
 import { AlbumPasswordField, CoverPreview, Dropzone, PhotoPickerGrid } from './UploadParts'
 import { Icon } from '../components/Icon'
 
@@ -103,19 +104,27 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
   const addFiles = (list: FileList) => {
     const { items, skipped, tooBigVideos } = toItems(list, { allowVideo: true })
     const skippedMsg = skippedMessage(skipped, tooBigVideos)
-    if (skippedMsg) setMessage(skippedMsg)
+    if (skippedMsg) { setMessage(skippedMsg); uc.reporter.log(skippedMsg, 'warn') }
+    if (items.length) {
+      uc.reporter.log(`Added ${countLabel(items)} · ${fmtBytes(items.reduce((n, i) => n + i.file.size, 0))}`)
+    }
     setNewItems(prev => [...prev, ...items])
-    makePreviews(items, (id, url, warning) => setNewItems(prev => prev.map(i => (i.id === id ? { ...i, preview: url, warning } : i))))
+    makePreviews(items, (id, url, warning) => {
+      setNewItems(prev => prev.map(i => (i.id === id ? { ...i, preview: url, warning } : i)))
+      if (warning) uc.reporter.log(`${items.find(i => i.id === id)?.file.name ?? 'A video'}: ${warning}`, 'warn')
+    })
   }
   const setStatus = (id: string, status: UploadStatus, err?: string) =>
     setNewItems(prev => prev.map(i => (i.id === id ? { ...i, status, error: err } : i)))
 
   const uploadNew = async () => {
     setBusy(true)
+    const signal = uc.begin()
     warnBeforeUnload(true)
     try {
       const startOrder = photos.reduce((m, p) => Math.max(m, p.sort_order), -1) + 1
-      const { failed } = await uploadItems(album.id, newItems, {
+      const { failed, cancelled } = await uploadItems(album.id, newItems, {
+        signal,
         startOrder,
         hasCover: !!album.cover_path,
         onStatus: setStatus,
@@ -123,12 +132,19 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
         onItemProgress: (id, progress) => setNewItems(prev => prev.map(i => (i.id === id ? { ...i, progress } : i))),
         onProgress: (d, t) => setMessage(`Uploading photo ${Math.min(d + 1, t)} of ${t}…`),
       })
-      newItems.forEach(i => URL.revokeObjectURL(i.preview))
-      setNewItems([])
       invalidateQueries()
-      setMessage(failed ? `${failed} photo(s) failed to upload.` : 'Photos added.')
+      if (cancelled || failed) {
+        // quedan en la lista las que no subieron, para reintentar
+        setNewItems(prev => prev.filter(i => i.status !== 'done').map(i => ({ ...i, status: 'ready' as UploadStatus, progress: undefined })))
+        setMessage(cancelled ? 'Upload cancelled. Files not uploaded stay in the list: press Upload to continue.' : `${failed} file(s) failed to upload. Press Upload to retry them.`)
+      } else {
+        newItems.forEach(i => URL.revokeObjectURL(i.preview))
+        setNewItems([])
+        setMessage('Files added.')
+      }
     } finally {
       setBusy(false)
+      uc.end()
       warnBeforeUnload(false)
     }
   }
@@ -176,11 +192,13 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
                   disabled
                 />
                 <div className="publish-actions">
-                  <Button onClick={uploadNew} icon="upload">{busy ? 'Uploading…' : `Upload ${countLabel(newItems)}`}</Button>
+                  {busy
+                    ? <button type="button" className="btn btn-danger" onClick={uc.cancel} disabled={uc.cancelling}>{uc.cancelling ? 'Cancelling…' : '■ Cancel upload'}</button>
+                    : <Button onClick={uploadNew} icon="upload">{`Upload ${countLabel(newItems)}`}</Button>}
                 </div>
               </>
             )}
-            <UploadConsole lines={uc.lines} live={uc.live} busy={busy} onClear={uc.clear}/>
+            <UploadConsole lines={uc.lines} live={uc.live} busy={busy} onClear={uc.clear} onCancel={uc.cancel} cancelling={uc.cancelling}/>
           </div>
         </section>
 

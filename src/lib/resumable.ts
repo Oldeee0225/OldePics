@@ -21,12 +21,21 @@ export async function uploadResumable(
   contentType: string,
   onProgress?: (sent: number, total: number) => void,
   onEvent?: (text: string, kind: 'info' | 'warn') => void,   // reintentos / reanudación (para el registro)
+  signal?: AbortSignal,                                        // botón "Cancel upload"
 ): Promise<void> {
   if (!supabase) throw new Error('Supabase is not configured')
+  if (signal?.aborted) throw new UploadCancelledError()
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('Your session expired: sign in again and retry.')
 
   await new Promise<void>((resolve, reject) => {
+    // Cancelar: corta la subida y pide al servidor que borre lo subido a medias (abort(true))
+    const onAbort = () => {
+      upload.abort(true).catch(() => { /* si el servidor ya no la tiene, da igual */ })
+      reject(new UploadCancelledError())
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+    const done = () => signal?.removeEventListener('abort', onAbort)
     const upload = new tus.Upload(file, {
       endpoint: ENDPOINT,
       retryDelays: [0, 3000, 5000, 10000, 20000],
@@ -47,8 +56,8 @@ export async function uploadResumable(
         if (retry) onEvent?.(`Connection problem${status ? ` (HTTP ${status})` : ''} — retrying, attempt ${attempt + 1}/5…`, 'warn')
         return retry
       },
-      onSuccess: () => resolve(),
-      onError: err => reject(friendlyError(err)),
+      onSuccess: () => { done(); resolve() },
+      onError: err => { done(); reject(friendlyError(err)) },
     })
     // si una subida anterior de este mismo archivo se cortó, continúa desde ahí
     upload.findPreviousUploads().then(previous => {
@@ -56,10 +65,16 @@ export async function uploadResumable(
         onEvent?.('Found an interrupted upload of this file — resuming where it stopped', 'info')
         upload.resumeFromPreviousUpload(previous[0])
       }
-      upload.start()
+      if (!signal?.aborted) upload.start()
     })
   })
 }
+
+/** La subida se canceló a petición del usuario (no es un error). */
+export class UploadCancelledError extends Error {
+  constructor() { super('Upload cancelled') }
+}
+export const isCancelled = (e: unknown) => e instanceof UploadCancelledError
 
 function friendlyError(err: Error): Error {
   const msg = err.message ?? ''

@@ -31,7 +31,27 @@ export function useUploadConsole() {
   useEffect(() => () => { if (timer.current !== null) clearTimeout(timer.current) }, [])
 
   const clear = useCallback(() => { setLines([]); setLive(null) }, [])
-  return { lines, live, reporter, clear }
+
+  // ---- Cancelar la subida ----
+  const ctrl = useRef<AbortController | null>(null)
+  const [cancelling, setCancelling] = useState(false)
+  /** Llamar al empezar una subida: devuelve la señal que la corta. */
+  const begin = useCallback(() => {
+    ctrl.current = new AbortController()
+    setCancelling(false)
+    return ctrl.current.signal
+  }, [])
+  /** Llamar al terminar (bien, mal o cancelada). */
+  const end = useCallback(() => { ctrl.current = null; setCancelling(false) }, [])
+  const cancel = useCallback(() => {
+    if (!ctrl.current || ctrl.current.signal.aborted) return
+    if (!confirm('Cancel the upload?\n\nFiles already uploaded stay. The one in progress is discarded and the rest are not uploaded.')) return
+    setCancelling(true)
+    reporter.log('Cancelling… stopping the current file', 'warn')
+    ctrl.current.abort()
+  }, [reporter])
+
+  return { lines, live, reporter, clear, begin, end, cancel, cancelling }
 }
 
 const PHASE: Record<LiveStatus['phase'], string> = {
@@ -42,8 +62,10 @@ const PHASE: Record<LiveStatus['phase'], string> = {
 }
 
 /** Consola estilo terminal con el registro de la subida y el estado en vivo. */
-export function UploadConsole({ lines, live, onClear, busy }: {
+export function UploadConsole({ lines, live, onClear, busy, onCancel, cancelling }: {
   lines: LogLine[]; live: LiveStatus | null; onClear?: () => void; busy?: boolean
+  onCancel?: () => void        // botón "Cancel upload" (solo mientras sube)
+  cancelling?: boolean
 }) {
   const body = useRef<HTMLDivElement>(null)
   // baja sola al final mientras llegan líneas
@@ -52,7 +74,6 @@ export function UploadConsole({ lines, live, onClear, busy }: {
     if (el) el.scrollTop = el.scrollHeight
   }, [lines.length, live])
 
-  if (lines.length === 0 && !live) return null
   const fraction = live?.total ? (live.sent ?? 0) / live.total : 0
 
   return (
@@ -60,10 +81,22 @@ export function UploadConsole({ lines, live, onClear, busy }: {
       <div className="console-bar">
         <span className="console-dots" aria-hidden="true"><i/><i/><i/></span>
         <span className="console-title">upload.log</span>
-        <span className={`console-state ${busy ? 'on' : ''}`}>{busy ? '● uploading' : 'idle'}</span>
-        {onClear && !busy && <button type="button" onClick={onClear}>clear</button>}
+        <span className={`console-state ${busy ? 'on' : ''}`}>
+          {cancelling ? '■ cancelling…' : busy ? '● uploading' : 'idle'}
+        </span>
+        {busy && onCancel && (
+          <button type="button" className="console-cancel" onClick={onCancel} disabled={cancelling}>
+            ■ Cancel upload
+          </button>
+        )}
+        {onClear && !busy && lines.length > 0 && <button type="button" onClick={onClear}>clear</button>}
       </div>
       <div className="console-body" ref={body}>
+        {lines.length === 0 && !live && (
+          <div className="console-line idle">
+            <span className="m">$ waiting for files — drop photos or videos above, then press Upload.<span className="cursor" aria-hidden="true">▍</span></span>
+          </div>
+        )}
         {lines.map(l => (
           <div key={l.id} className={`console-line ${l.kind}`}>
             <span className="t">{l.time}</span>

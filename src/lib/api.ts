@@ -193,6 +193,7 @@ export async function uploadVideo(
   sortOrder: number,
   onProgress?: (sent: number, total: number) => void,
   onEvent?: (text: string, kind: 'info' | 'warn') => void,
+  signal?: AbortSignal,
 ): Promise<Photo> {
   if (!supabase) throw new Error('Supabase is not configured')
   const name = crypto.randomUUID()
@@ -200,7 +201,7 @@ export async function uploadVideo(
   const thumbPath = `albums/${albumId}/${name}-thumb.jpg`
 
   // El video va por subida "resumable" (por partes, con progreso y reintentos)
-  await uploadResumable(path, video.file, 'video/mp4', onProgress, onEvent)
+  await uploadResumable(path, video.file, 'video/mp4', onProgress, onEvent, signal)
   const up2 = await supabase.storage.from(BUCKET).upload(thumbPath, video.poster, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false })
   if (up2.error) {
     await supabase.storage.from(BUCKET).remove([path])
