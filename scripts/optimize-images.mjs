@@ -21,6 +21,19 @@ await jpeg(`${SRC}/Header.jpg.jpeg`, `${OUT}/hero.jpg`, 2560)
 // ---------- About (retrato) ----------
 await jpeg(`${SRC}/About.jpeg`, `${OUT}/about.jpg`, 1400)
 
+// ---------- Logo de AeroVision (piloto del dron, página Drone) ----------
+// El negro del logo (#000) se lleva al negro de la web (#0b0b0b) con "lighten":
+// así no se ve un recuadro más oscuro alrededor; el dibujo blanco no cambia.
+{
+  const BG = 11 // #0b0b0b
+  const { data, info } = await sharp(`${SRC}/YoinerAeroVision.png`)
+    .resize(900, 900).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  for (let i = 0; i < data.length; i++) if (data[i] < BG) data[i] = BG
+  await sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } })
+    .jpeg({ quality: 88, mozjpeg: true, chromaSubsampling: '4:4:4' })
+    .toFile(`${OUT}/aerovision.jpg`)
+}
+
 // ---------- Login del admin ----------
 await jpeg(`${SRC}/AdminPicture.jpeg`, `${OUT}/login.jpg`, 1400, 72)
 

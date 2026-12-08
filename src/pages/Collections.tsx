@@ -9,6 +9,7 @@ import { Footer } from '../components/Footer'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
 import { usePageMeta } from '../lib/meta'
+import { PilotCredit } from '../components/PilotCredit'
 
 interface SectionConfig {
   kind: AlbumKind
@@ -46,7 +47,10 @@ export const SECTIONS: Record<AlbumKind, SectionConfig> = {
 }
 
 /** Página con la lista de álbumes de una sección (Collections o Drone). */
-function AlbumIndex({ go, openAlbum, section }: { go: Go; openAlbum: OpenAlbum; section: SectionConfig }) {
+function AlbumIndex({ go, openAlbum, section, after }: {
+  go: Go; openAlbum: OpenAlbum; section: SectionConfig
+  after?: ReactNode            // contenido extra antes del footer (p. ej. el piloto en Drone)
+}) {
   usePageMeta(section.metaTitle, section.metaDescription)
   const { data: albums = [], loading, error } = useQuery(`albums:${section.kind}`, () => listAlbums({ kind: section.kind }))
 
@@ -80,6 +84,7 @@ function AlbumIndex({ go, openAlbum, section }: { go: Go; openAlbum: OpenAlbum; 
           ))}
         </div>
       )}
+      {after}
       <Footer go={go}/>
     </div>
   )
@@ -90,5 +95,5 @@ export function Collections({ go, openAlbum }: { go: Go; openAlbum: OpenAlbum })
 }
 
 export function Drone({ go, openAlbum }: { go: Go; openAlbum: OpenAlbum }) {
-  return <AlbumIndex go={go} openAlbum={openAlbum} section={SECTIONS.drone}/>
+  return <AlbumIndex go={go} openAlbum={openAlbum} section={SECTIONS.drone} after={<PilotCredit/>}/>
 }

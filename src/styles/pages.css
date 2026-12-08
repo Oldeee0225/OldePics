@@ -401,3 +401,45 @@
   .select-actions .select-close { flex: 0 0 44px; }
   .image-card .select-check { top: 10px; right: 10px; }
 }
+
+/* ---------- Drone: reconocimiento al piloto ---------- */
+.pilot-credit {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 6vw;
+  padding-top: 110px;
+  padding-bottom: 130px;
+  border-top: 1px solid var(--line);
+}
+/* el fondo del logo es el mismo negro de la web (#0b0b0b): se funde sin bordes */
+.pilot-logo img { width: 100%; max-width: 520px; margin: 0 auto; aspect-ratio: 1; object-fit: contain; }
+.pilot-copy h2 { margin: 22px 0 30px; font-size: clamp(42px, 4.6vw, 70px); line-height: 1; }
+.pilot-copy h2 em { color: var(--ink-soft); }
+.pilot-copy .lead { max-width: 520px; font-family: var(--font-serif); font-size: 22px; line-height: 1.55; color: #ddd; }
+.pilot-copy p:not(.lead) { max-width: 500px; margin: 22px 0 38px; font-size: 14px; line-height: 1.85; color: #999; }
+.pilot-follow {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 22px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  transition: border-color 0.25s, background 0.25s, gap 0.25s;
+}
+.pilot-follow b { font-weight: 500; }
+.pilot-follow:hover { border-color: #fff; background: rgba(255, 255, 255, 0.05); gap: 18px; }
+
+@media (max-width: 900px) {
+  .pilot-credit { grid-template-columns: 1fr; gap: 20px; padding-top: 80px; padding-bottom: 100px; }
+  .pilot-logo img { max-width: 380px; }
+}
+@media (max-width: 620px) {
+  .pilot-logo img { max-width: 300px; }
+  .pilot-copy h2 { font-size: 40px; }
+  .pilot-copy .lead { font-size: 20px; }
+  .pilot-copy p:not(.lead) { font-size: 15px; }
+  .pilot-follow { width: 100%; justify-content: center; font-size: 13px; }
+}
