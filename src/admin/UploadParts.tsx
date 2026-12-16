@@ -13,10 +13,22 @@ export function DedicationFields({ enabled, onEnabled, value, onChange, disabled
 }) {
   const set = (k: keyof DedicationDraft) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value })
   return (
-    <div className="dedication-fields">
-      <label className="toggle-row">
-        <span><b>Dedication</b><small>Adds a message at the start of the album</small></span>
-        <input type="checkbox" checked={enabled} disabled={disabled} onChange={e => onEnabled(e.target.checked)}/>
+    <div className={`dedication-fields dedication-card ${enabled ? 'is-on' : ''}`}>
+      <label className="dedication-switch-row">
+        <span className="dedication-icon" aria-hidden="true"><Icon name="quote" size={18}/></span>
+        <span className="dedication-switch-text">
+          <b>Add a dedication</b>
+          <small>A personal message shown at the start of the album</small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          className="switch"
+          checked={enabled}
+          disabled={disabled}
+          onChange={e => onEnabled(e.target.checked)}
+          aria-label="Add a dedication"
+        />
       </label>
       {enabled && (
         <div className="dedication-inputs">

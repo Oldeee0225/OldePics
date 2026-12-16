@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 export type IconName =
   | 'search' | 'arrow' | 'download' | 'share' | 'close' | 'menu' | 'grid' | 'image'
   | 'folder' | 'chart' | 'upload' | 'settings' | 'logout' | 'chevron' | 'check' | 'eye'
-  | 'instagram' | 'tiktok' | 'lock' | 'play'
+  | 'instagram' | 'tiktok' | 'lock' | 'play' | 'quote'
 
 const paths: Record<IconName, ReactNode> = {
   search: <><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></>,
@@ -23,6 +23,7 @@ const paths: Record<IconName, ReactNode> = {
   check: <path d="m5 12 4 4L19 6"/>,
   eye: <><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></>,
   play: <path fill="currentColor" stroke="none" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/>,
+  quote: <path fill="currentColor" stroke="none" d="M9.6 6.5C6.9 7.4 5 9.9 5 13v4.5h5.5V12H7.6c.2-1.7 1.3-3 3-3.6l-1-1.9Zm8.9 0c-2.7.9-4.6 3.4-4.6 6.5v4.5h5.5V12h-2.9c.2-1.7 1.3-3 3-3.6l-1-1.9Z"/>,
   lock: <><rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></>,
   instagram: <><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="0.6" fill="currentColor"/></>,
   // TikTok es un logo relleno, no de trazo

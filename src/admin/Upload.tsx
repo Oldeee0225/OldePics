@@ -165,6 +165,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
           </label>
           <label>Title *<input required placeholder="e.g. Rainy season" {...field('title')}/></label>
           <label>Description<textarea rows={3} placeholder="A few words about this album…" {...field('description')}/></label>
+          <DedicationFields enabled={dedicationOn} onEnabled={setDedicationOn} value={dedication} onChange={setDedicationDraft} disabled={busy}/>
           <label>Location<input placeholder="e.g. Boquete, Panamá" {...field('location')}/></label>
           <label>Date<input type="date" {...field('shot_on')}/></label>
           <div className="field-group">
@@ -179,7 +180,6 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
           ) : (
             <p className="field-hint access-note">Free album: anyone can see and download the photos. You can add a password later in Edit.</p>
           )}
-          <DedicationFields enabled={dedicationOn} onEnabled={setDedicationOn} value={dedication} onChange={setDedicationDraft} disabled={busy}/>
           <label className="toggle-row">
             <span><b>Publish now</b><small>If off, the album is saved as a draft</small></span>
             <input type="checkbox" checked={form.is_published} disabled={busy}
