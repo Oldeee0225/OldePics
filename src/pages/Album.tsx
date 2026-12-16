@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { Album as AlbumT, Go, OpenPhoto, Photo } from '../types'
 import { downloadPhotos, photoFileName } from '../lib/download'
 import { albumKind, getAlbum, getDedication, WrongPasswordError } from '../lib/api'
 import { DedicationSection } from '../components/DedicationSection'
 import { useQuery } from '../lib/useQuery'
+import { isVideoPath } from '../lib/media'
 import { usePageMeta } from '../lib/meta'
 import { publicUrl } from '../lib/supabase'
 import { formatMonth } from '../lib/format'
@@ -102,7 +103,12 @@ export function Album({ go, slug, openPhoto }: Props) {
 }
 
 /** Acciones del álbum + cuadrícula con modo selección y descarga múltiple. */
-function AlbumPhotos({ album, photos, openPhoto }: { album: AlbumT; photos: Photo[]; openPhoto: OpenPhoto }) {
+function AlbumPhotos({ album, photos: all, openPhoto }: { album: AlbumT; photos: Photo[]; openPhoto: OpenPhoto }) {
+  // Primero las fotos y después los videos: el visor, la selección y la
+  // descarga siguen este mismo orden.
+  const imagesOnly = useMemo(() => all.filter(p => !isVideoPath(p.path)), [all])
+  const videosOnly = useMemo(() => all.filter(p => isVideoPath(p.path)), [all])
+  const photos = useMemo(() => [...imagesOnly, ...videosOnly], [imagesOnly, videosOnly])
   const [selectMode, setSelectMode] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
@@ -125,6 +131,19 @@ function AlbumPhotos({ album, photos, openPhoto }: { album: AlbumT; photos: Phot
     return next
   })
   const allSelected = selected.size === photos.length
+
+  // Tarjeta de una foto o video (el índice es el de la lista ordenada: fotos → videos)
+  const card = (p: Photo) => (
+    <ImageCard
+      key={p.id}
+      photo={p}
+      label={album.title}
+      open={() => openPhoto(photos, photos.indexOf(p))}
+      selectMode={selectMode}
+      selected={selected.has(p.id)}
+      onToggle={() => toggle(p.id)}
+    />
+  )
 
   const download = async (list: Photo[]) => {
     if (busy || list.length === 0) return
@@ -158,22 +177,29 @@ function AlbumPhotos({ album, photos, openPhoto }: { album: AlbumT; photos: Phot
       </div>
       {error && !selectMode && <p className="section-pad download-error" role="alert">{error}</p>}
 
-      {photos.length === 0 ? (
+      {photos.length === 0 && (
         <div className="section-pad page-empty"><EmptyState title="This album has no photos yet."/></div>
-      ) : (
-        <div className={`masonry section-pad album-grid ${selectMode ? 'is-selecting' : ''}`}>
-          {photos.map((p, i) => (
-            <ImageCard
-              key={p.id}
-              photo={p}
-              label={album.title}
-              open={() => openPhoto(photos, i)}
-              selectMode={selectMode}
-              selected={selected.has(p.id)}
-              onToggle={() => toggle(p.id)}
-            />
-          ))}
+      )}
+
+      {/* Fotos */}
+      {imagesOnly.length > 0 && (
+        <div className={`masonry section-pad album-grid ${selectMode ? 'is-selecting' : ''} ${videosOnly.length ? 'has-videos-below' : ''}`}>
+          {imagesOnly.map(p => card(p))}
         </div>
+      )}
+
+      {/* Videos, debajo de las fotos */}
+      {videosOnly.length > 0 && (
+        <section className="album-videos" aria-label="Videos">
+          <div className="album-videos-head section-pad">
+            <span className="eyebrow">Videos</span>
+            <h2>{videosOnly.length} {videosOnly.length === 1 ? 'video' : 'videos'}</h2>
+            <i aria-hidden="true"/>
+          </div>
+          <div className={`masonry section-pad album-grid video-grid ${selectMode ? 'is-selecting' : ''}`}>
+            {videosOnly.map(p => card(p))}
+          </div>
+        </section>
       )}
 
       {selectMode && (

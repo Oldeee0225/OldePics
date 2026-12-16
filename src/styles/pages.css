@@ -497,3 +497,33 @@
   .dedication-inner { padding-top: 42px; }
   .dedication-message p { font-size: 19px; }
 }
+
+/* ---------- Álbum: fotos arriba, videos abajo ---------- */
+.masonry.has-videos-below { padding-bottom: 40px; }
+.album-videos { padding-bottom: 20px; }
+.album-videos-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 30px 0 28px;
+}
+.album-videos-head .eyebrow { color: var(--accent); }
+.album-videos-head h2 {
+  font-family: var(--font-serif);
+  font-size: clamp(26px, 2.6vw, 36px);
+  letter-spacing: 0;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.album-videos-head i { flex: 1; height: 1px; background: var(--line); }
+/* Videos más grandes: 2 columnas en escritorio */
+.masonry.video-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.masonry.video-grid .landscape { grid-row: span 37; }   /* ≈ 16:9 */
+.masonry.video-grid .portrait { grid-row: span 70; }
+
+@media (max-width: 620px) {
+  .album-videos-head { margin: 20px 0 18px; gap: 12px; }
+  .masonry.video-grid { grid-template-columns: 1fr; }
+  .masonry.video-grid .landscape { grid-row: span 21; }
+  .masonry.video-grid .portrait { grid-row: span 55; }
+}
