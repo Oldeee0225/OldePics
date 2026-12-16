@@ -716,3 +716,21 @@
 .console-bar .console-cancel:disabled { opacity: 0.5; cursor: wait; }
 .btn.btn-danger { background: #fff; color: #b3402f; border-color: #e3b7ae; }
 .btn.btn-danger:hover:not(:disabled) { background: #b3402f; color: #fff; border-color: #b3402f; }
+
+/* ---------- Dedicatoria (admin) ---------- */
+.dedication-fields { border-top: 1px solid #eee; }
+.dedication-fields .toggle-row { border-top: 0; }
+.dedication-inputs { display: grid; gap: 4px; padding: 4px 0 14px; }
+.upload-details .dedication-inputs label {
+  display: block;
+  margin: 8px 0;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.dedication-inputs textarea { font-family: inherit; line-height: 1.6; }
+.dedication-box .dedication-fields { border-top: 0; }
+.dedication-box .dedication-fields .toggle-row { padding-top: 4px; }
+@media (max-width: 620px) {
+  .upload-details .dedication-inputs label { font-size: 10px; }
+}

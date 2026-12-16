@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Album as AlbumT, Go, OpenPhoto, Photo } from '../types'
 import { downloadPhotos, photoFileName } from '../lib/download'
-import { albumKind, getAlbum, WrongPasswordError } from '../lib/api'
+import { albumKind, getAlbum, getDedication, WrongPasswordError } from '../lib/api'
+import { DedicationSection } from '../components/DedicationSection'
 import { useQuery } from '../lib/useQuery'
 import { usePageMeta } from '../lib/meta'
 import { publicUrl } from '../lib/supabase'
@@ -39,6 +40,12 @@ export function Album({ go, slug, openPhoto }: Props) {
   const unlocked = useQuery(tryKey, () =>
     needsPassword && password && slug ? getAlbum(slug, password) : Promise.resolve(null))
   const wrongPassword = unlocked.error instanceof WrongPasswordError
+
+  // 3) Dedicatoria: se pide cuando las fotos ya están visibles (con la contraseña si hace falta)
+  const canSee = !!base.data && (base.data.photos !== null || !!unlocked.data?.photos)
+  const dedicationKey = canSee ? `dedication:${slug}:${needsPassword ? password : ''}` : 'dedication:none'
+  const dedication = useQuery(dedicationKey, () =>
+    canSee && slug ? getDedication(slug, needsPassword ? password : undefined) : Promise.resolve(null))
 
   // Contraseña incorrecta → se olvida y se vuelve a pedir
   if (wrongPassword && slug && readPass(slug) === password) savePass(slug, null)
@@ -84,7 +91,10 @@ export function Album({ go, slug, openPhoto }: Props) {
           title={album.title}
         />
       ) : (
-        <AlbumPhotos album={album} photos={photos} openPhoto={openPhoto}/>
+        <>
+          {dedication.data && <DedicationSection dedication={dedication.data}/>}
+          <AlbumPhotos album={album} photos={photos} openPhoto={openPhoto}/>
+        </>
       )}
       <Footer go={go}/>
     </div>

@@ -1,5 +1,41 @@
 import { useRef, useState } from 'react'
 
+export interface DedicationDraft { title: string; message: string; signature: string }
+export const emptyDedication: DedicationDraft = { title: '', message: '', signature: '' }
+
+/** Interruptor "Dedication" + campos (título, mensaje, firma). Solo en el admin. */
+export function DedicationFields({ enabled, onEnabled, value, onChange, disabled }: {
+  enabled: boolean
+  onEnabled: (on: boolean) => void
+  value: DedicationDraft
+  onChange: (v: DedicationDraft) => void
+  disabled?: boolean
+}) {
+  const set = (k: keyof DedicationDraft) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value })
+  return (
+    <div className="dedication-fields">
+      <label className="toggle-row">
+        <span><b>Dedication</b><small>Adds a message at the start of the album</small></span>
+        <input type="checkbox" checked={enabled} disabled={disabled} onChange={e => onEnabled(e.target.checked)}/>
+      </label>
+      {enabled && (
+        <div className="dedication-inputs">
+          <label>Title (optional)
+            <input value={value.title} onChange={set('title')} disabled={disabled} placeholder="e.g. For Ana & Luis"/>
+          </label>
+          <label>Message *
+            <textarea value={value.message} onChange={set('message')} disabled={disabled} rows={6}
+              placeholder="Write your dedication… (leave an empty line between paragraphs)"/>
+          </label>
+          <label>Signature (optional)
+            <input value={value.signature} onChange={set('signature')} disabled={disabled} placeholder="e.g. — Oldemar"/>
+          </label>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export type AlbumAccess = 'free' | 'password'
 
 /** Selector de acceso del álbum: libre o con contraseña. */

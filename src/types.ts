@@ -37,6 +37,13 @@ export interface Photo {
   album?: Pick<Album, 'title' | 'slug' | 'location' | 'shot_on'>
 }
 
+/** Dedicatoria opcional al principio de un álbum (tabla `album_dedications`) */
+export interface Dedication {
+  title: string | null
+  message: string
+  signature: string | null
+}
+
 /** Fila de la tabla `gallery_photos` (fotos sueltas, públicas) */
 export interface GalleryPhoto {
   id: string

@@ -1,5 +1,5 @@
 import { BUCKET, supabase } from './supabase'
-import type { Album, AlbumKind, GalleryPhoto, Photo } from '../types'
+import type { Album, AlbumKind, Dedication, GalleryPhoto, Photo } from '../types'
 import { isVideoPath } from './media'
 import { uploadResumable } from './resumable'
 
@@ -353,6 +353,47 @@ export async function deleteGalleryPhoto(photo: Pick<GalleryPhoto, 'id' | 'path'
   if (e1) throw e1
   const { error } = await supabase.from('gallery_photos').delete().eq('id', photo.id)
   if (error) throw error
+}
+
+// ---------------------------------------------------------------------
+//  Dedicatoria del álbum (tabla album_dedications)
+// ---------------------------------------------------------------------
+
+export const DEDICATION_NOT_SET_UP =
+  'Dedications are not set up in Supabase yet: run supabase/dedication.sql in the SQL Editor, then try again.'
+// función o tabla inexistente (falta ejecutar supabase/dedication.sql)
+const isMissingDedication = (e: { code?: string } | null) =>
+  !!e && ['PGRST202', 'PGRST205', '42P01', '42883'].includes(e.code ?? '')
+
+/**
+ * Dedicatoria de un álbum, o null si no tiene. La base de datos comprueba la
+ * contraseña en los álbumes protegidos (el admin con sesión no la necesita).
+ */
+export async function getDedication(slug: string, password?: string): Promise<Dedication | null> {
+  if (!supabase) return null
+  const { data, error } = await supabase.rpc('get_album_dedication', { p_slug: slug, p_password: password ?? null })
+  if (error) {
+    if (isMissingDedication(error)) return null          // aún sin configurar: sin dedicatoria
+    if (error.message.includes('invalid_password')) return null
+    throw error
+  }
+  const row = (data as Dedication[] | null)?.[0]
+  return row?.message ? row : null
+}
+
+/** Admin: guarda la dedicatoria (o la quita con null). */
+export async function setDedication(albumId: string, d: Dedication | null) {
+  if (!supabase) throw new Error('Supabase is not configured')
+  const { error } = d
+    ? await supabase.from('album_dedications').upsert({
+        album_id: albumId,
+        title: d.title?.trim() || null,
+        message: d.message.trim(),
+        signature: d.signature?.trim() || null,
+        updated_at: new Date().toISOString(),
+      })
+    : await supabase.from('album_dedications').delete().eq('album_id', albumId)
+  if (error) throw isMissingDedication(error) ? new Error(DEDICATION_NOT_SET_UP) : error
 }
 
 /** Texto legible de cualquier error (los de Supabase no siempre son `Error`). */

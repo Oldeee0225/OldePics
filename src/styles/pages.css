@@ -443,3 +443,57 @@
   .pilot-copy p:not(.lead) { font-size: 15px; }
   .pilot-follow { width: 100%; justify-content: center; font-size: 13px; }
 }
+
+/* ---------- Dedicatoria del álbum ---------- */
+.dedication { padding-top: 110px; padding-bottom: 50px; }
+.dedication-inner {
+  position: relative;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 56px 0 10px;
+  text-align: center;
+  border-top: 1px solid var(--line);
+}
+/* pequeño adorno dorado sobre la línea */
+.dedication-inner::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--accent);
+}
+.dedication .eyebrow { color: var(--accent); }
+.dedication h2 {
+  margin: 22px 0 6px;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(36px, 4.4vw, 62px);
+  line-height: 1.05;
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}
+.dedication-message { margin-top: 26px; }
+.dedication-message p {
+  margin: 0 auto 18px;
+  max-width: 640px;
+  font-family: var(--font-serif);
+  font-size: clamp(20px, 2vw, 25px);
+  line-height: 1.65;
+  color: #ddd;
+  white-space: pre-line;   /* respeta los saltos de línea simples */
+}
+.dedication-signature {
+  margin-top: 26px;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 22px;
+  color: var(--accent);
+}
+@media (max-width: 620px) {
+  .dedication { padding-top: 70px; padding-bottom: 30px; }
+  .dedication-inner { padding-top: 42px; }
+  .dedication-message p { font-size: 19px; }
+}

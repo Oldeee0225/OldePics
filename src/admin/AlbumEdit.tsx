@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { AlbumKind, Go, Photo } from '../types'
-import { albumKind, coverFor, deletePhoto, errorMessage, getAlbum, setAlbumPassword, updateAlbum } from '../lib/api'
+import { albumKind, coverFor, deletePhoto, errorMessage, getAlbum, getDedication, setAlbumPassword, setDedication, updateAlbum } from '../lib/api'
 import { publicUrl } from '../lib/supabase'
 import { isVideoPath } from '../lib/media'
 import { countLabel, makePreviews, skippedMessage, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
@@ -9,7 +9,7 @@ import { Button } from '../components/Button'
 import { AdminShell } from './AdminShell'
 import { UploadConsole, useUploadConsole } from './UploadConsole'
 import { fmtBytes } from '../lib/uploadLog'
-import { AlbumPasswordField, CoverPreview, Dropzone, PhotoPickerGrid } from './UploadParts'
+import { AlbumPasswordField, CoverPreview, DedicationFields, Dropzone, emptyDedication, PhotoPickerGrid } from './UploadParts'
 import { Icon } from '../components/Icon'
 
 interface Props { go: Go; email?: string; slug: string | null; openAlbum: (slug: string) => void }
@@ -25,6 +25,16 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
   const [newItems, setNewItems] = useState<UploadItem[]>([])
   const [newPassword, setNewPassword] = useState('')
   const uc = useUploadConsole()
+
+  // Dedicatoria actual (el admin con sesión la lee sin contraseña)
+  const savedDedication = useQuery(`admin:dedication:${slug}`, () => (slug ? getDedication(slug) : Promise.resolve(null)))
+  const [dedicationOn, setDedicationOn] = useState(false)
+  const [dedicationDraft, setDedicationDraft] = useState(emptyDedication)
+  useEffect(() => {
+    const d = savedDedication.data
+    setDedicationOn(!!d)
+    setDedicationDraft(d ? { title: d.title ?? '', message: d.message, signature: d.signature ?? '' } : emptyDedication)
+  }, [savedDedication.data])
 
   // Rellena el formulario cuando llega el álbum
   useEffect(() => {
@@ -83,6 +93,16 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
   const removePassword = () => {
     if (!confirm(`Remove the password from “${album.title}”? Anyone will be able to see and download its photos.`)) return
     act('Removing password…', () => setAlbumPassword(album.id, ''))
+  }
+
+  const saveDedication = () => {
+    if (dedicationOn) {
+      if (!dedicationDraft.message.trim()) return setMessage('Write the dedication message, or turn Dedication off.')
+      act('Saving dedication…', () => setDedication(album.id, dedicationDraft))
+    } else if (savedDedication.data) {
+      if (!confirm('Remove the dedication from this album?')) return
+      act('Removing dedication…', () => setDedication(album.id, null))
+    }
   }
 
   const setCover = (p: Photo) =>
@@ -245,6 +265,28 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
                 Remove password (make it free)
               </button>
             )}
+          </div>
+
+          <div className="password-box dedication-box">
+            <h3>Dedication</h3>
+            <p className={savedDedication.data ? 'pw-status on' : 'pw-status free'}>
+              {savedDedication.data ? 'Shown at the start of the album' : 'No dedication'}
+            </p>
+            <DedicationFields
+              enabled={dedicationOn}
+              onEnabled={setDedicationOn}
+              value={dedicationDraft}
+              onChange={setDedicationDraft}
+              disabled={busy}
+            />
+            <button
+              type="button"
+              className="btn btn-outline"
+              disabled={busy || (!dedicationOn && !savedDedication.data)}
+              onClick={saveDedication}
+            >
+              {dedicationOn ? 'Save dedication' : 'Remove dedication'}
+            </button>
           </div>
         </form>
       </div>

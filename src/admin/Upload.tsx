@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { fmtBytes } from '../lib/uploadLog'
 import type { AlbumKind, Go } from '../types'
-import { createAlbum, errorMessage, setAlbumPassword, updateAlbum } from '../lib/api'
+import { createAlbum, errorMessage, setAlbumPassword, setDedication, updateAlbum } from '../lib/api'
 import { countLabel, makePreviews, skippedMessage, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
 import { invalidateQueries } from '../lib/useQuery'
 import { Icon } from '../components/Icon'
 import { AdminShell } from './AdminShell'
 import { UploadConsole, useUploadConsole } from './UploadConsole'
-import { AccessPicker, AlbumPasswordField, CoverPreview, Dropzone, PhotoPickerGrid, type AlbumAccess } from './UploadParts'
+import { AccessPicker, AlbumPasswordField, CoverPreview, DedicationFields, Dropzone, emptyDedication, PhotoPickerGrid, type AlbumAccess } from './UploadParts'
 
 export function Upload({ go, email }: { go: Go; email?: string }) {
   const [items, setItems] = useState<UploadItem[]>([])
@@ -24,6 +24,8 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
   const [message, setMessage] = useState('')
   const [password, setPassword] = useState('')
   const [access, setAccess] = useState<AlbumAccess>('password')
+  const [dedicationOn, setDedicationOn] = useState(false)
+  const [dedication, setDedicationDraft] = useState(emptyDedication)
   const [finished, setFinished] = useState(false)
   const [cancelledSlug, setCancelledSlug] = useState<string | null>(null)   // álbum creado pero subida cancelada
   const navigate = useNavigate()
@@ -66,6 +68,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
     if (!form.title.trim()) return setMessage('Give the album a title.')
     if (items.length === 0) return setMessage('Add at least one photo.')
     if (access === 'password' && password.trim().length < 4) return setMessage('Set a password of at least 4 characters.')
+    if (dedicationOn && !dedication.message.trim()) return setMessage('Write the dedication message, or turn Dedication off.')
     setBusy(true)
     warnBeforeUnload(true)
     setMessage('Creating album…')
@@ -78,6 +81,10 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
       uc.reporter.log(`Album created · /albums/${album.slug}`, 'ok')
       if (access === 'password') { await setAlbumPassword(album.id, password.trim()); uc.reporter.log('Password set', 'ok') }
       else uc.reporter.log('Access: free (no password)')
+      if (dedicationOn) {
+        await setDedication(album.id, dedication)
+        uc.reporter.log('Dedication added', 'ok')
+      }
       if (form.is_published) { await updateAlbum(album.id, { is_published: true }); uc.reporter.log('Published', 'ok') }
       else uc.reporter.log('Saved as draft')
       const { failed, cancelled, uploaded } = await uploadItems(album.id, items, {
@@ -172,6 +179,7 @@ export function Upload({ go, email }: { go: Go; email?: string }) {
           ) : (
             <p className="field-hint access-note">Free album: anyone can see and download the photos. You can add a password later in Edit.</p>
           )}
+          <DedicationFields enabled={dedicationOn} onEnabled={setDedicationOn} value={dedication} onChange={setDedicationDraft} disabled={busy}/>
           <label className="toggle-row">
             <span><b>Publish now</b><small>If off, the album is saved as a draft</small></span>
             <input type="checkbox" checked={form.is_published} disabled={busy}
