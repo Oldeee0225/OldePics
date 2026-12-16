@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { Album, AlbumKind, Go, OpenAlbum } from '../types'
 import { site } from '../data/site'
-import { albumKind, deleteAlbum, errorMessage, listAlbums, updateAlbum } from '../lib/api'
+import { albumKind, deleteAlbum, errorMessage, getAlbumPasswords, listAlbums, updateAlbum } from '../lib/api'
+import { PasswordReveal } from './PasswordReveal'
 import { invalidateQueries, useQuery } from '../lib/useQuery'
 import { publicUrl } from '../lib/supabase'
 import { formatMonth } from '../lib/format'
@@ -16,6 +17,7 @@ const greeting = () => {
 
 export function Dashboard({ go, email, openAlbum, editAlbum }: { go: Go; email?: string; openAlbum: OpenAlbum; editAlbum: OpenAlbum }) {
   const { data: albums = [], loading, error } = useQuery('admin:albums', () => listAlbums({ includeDrafts: true }))
+  const { data: passwords } = useQuery('admin:passwords', getAlbumPasswords)
   const [busyId, setBusyId] = useState<string | null>(null)
   // Pestañas: todas / Collections / Drone
   const [tab, setTab] = useState<'all' | AlbumKind>('all')
@@ -101,6 +103,7 @@ export function Dashboard({ go, email, openAlbum, editAlbum }: { go: Go; email?:
                   {albumKind(a) === 'drone' && <i className="kind-tag">Drone</i>}
                 </b>
                 <small>{[a.location, formatMonth(a.shot_on), `${a.photo_count} photos`].filter(Boolean).join(' · ')}</small>
+                {a.is_protected && passwords && <PasswordReveal compact password={passwords.byAlbum[a.id]} ready={passwords.ready}/>}
               </span>
               <em className={a.is_published ? '' : 'draft'}>{a.is_published ? 'Published' : 'Draft'}</em>
               <div className="album-actions-admin">

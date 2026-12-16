@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { AlbumKind, Go, Photo } from '../types'
-import { albumKind, coverFor, deletePhoto, errorMessage, getAlbum, getDedication, setAlbumPassword, setDedication, updateAlbum } from '../lib/api'
+import { albumKind, coverFor, deletePhoto, errorMessage, getAlbum, getAlbumPasswords, getDedication, setAlbumPassword, setDedication, updateAlbum } from '../lib/api'
+import { PasswordReveal } from './PasswordReveal'
 import { publicUrl } from '../lib/supabase'
 import { isVideoPath } from '../lib/media'
 import { countLabel, makePreviews, skippedMessage, toItems, uploadItems, warnBeforeUnload, type UploadItem, type UploadStatus } from '../lib/upload'
@@ -28,6 +29,7 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
 
   // Dedicatoria actual (el admin con sesión la lee sin contraseña)
   const savedDedication = useQuery(`admin:dedication:${slug}`, () => (slug ? getDedication(slug) : Promise.resolve(null)))
+  const passwords = useQuery('admin:passwords', getAlbumPasswords)
   const [dedicationOn, setDedicationOn] = useState(false)
   const [dedicationDraft, setDedicationDraft] = useState(emptyDedication)
   useEffect(() => {
@@ -251,6 +253,12 @@ export function AlbumEdit({ go, email, slug, openAlbum }: Props) {
               <Icon name={album.is_protected ? 'lock' : 'eye'} size={13}/>
               {album.is_protected ? 'Password — visitors need the password' : 'Free — anyone can see the photos'}
             </p>
+            {album.is_protected && passwords.data && (
+              <div className="current-password">
+                <span className="field-label">Current password</span>
+                <PasswordReveal password={passwords.data.byAlbum[album.id]} ready={passwords.data.ready}/>
+              </div>
+            )}
             <AlbumPasswordField
               value={newPassword}
               onChange={setNewPassword}

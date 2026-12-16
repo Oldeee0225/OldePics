@@ -106,6 +106,24 @@ export async function getAlbum(slug: string, password?: string): Promise<{ album
   }
 }
 
+/**
+ * Admin: contraseñas legibles de los álbumes protegidos (album_id → contraseña).
+ * `null` = el álbum tiene contraseña pero se puso antes de guardar copia legible.
+ * `ready: false` = falta ejecutar supabase/album-password-reveal.sql.
+ */
+export async function getAlbumPasswords(): Promise<{ ready: boolean; byAlbum: Record<string, string | null> }> {
+  if (!supabase) return { ready: false, byAlbum: {} }
+  const { data, error } = await supabase.from('album_secrets').select('album_id, password_plain')
+  if (error) {
+    // 42501: sin permiso (SQL sin ejecutar) · 42703/PGRST204: columna inexistente
+    if (['42501', '42703', 'PGRST204'].includes(error.code ?? '')) return { ready: false, byAlbum: {} }
+    throw error
+  }
+  const byAlbum: Record<string, string | null> = {}
+  for (const row of data as { album_id: string; password_plain: string | null }[]) byAlbum[row.album_id] = row.password_plain
+  return { ready: true, byAlbum }
+}
+
 /** Admin: poner, cambiar o quitar (cadena vacía) la contraseña de un álbum. */
 export async function setAlbumPassword(albumId: string, password: string) {
   if (!supabase) throw new Error('Supabase is not configured')

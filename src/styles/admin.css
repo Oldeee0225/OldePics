@@ -798,3 +798,51 @@ input.switch:disabled { opacity: 0.5; cursor: not-allowed; }
   .dedication-switch-text b { font-size: 14px; }
   .dedication-switch-text small { font-size: 11px; }
 }
+
+/* ---------- Contraseña visible para el admin ---------- */
+.pw-reveal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 6px 4px 8px;
+  font-size: 11px;
+  color: #444;
+  background: #f4f1ea;
+  border: 1px solid #e6dfcf;
+  border-radius: 4px;
+  width: fit-content;
+}
+.pw-reveal code {
+  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #171717;
+  user-select: all;
+}
+.pw-reveal button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 6px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #666;
+  border: 1px solid #ddd5c3;
+  border-radius: 3px;
+  background: #fff;
+  transition: background 0.2s, color 0.2s;
+}
+.pw-reveal button:hover { background: #171717; color: #fff; border-color: #171717; }
+.pw-reveal.muted { color: #a08c6a; background: transparent; border-style: dashed; font-size: 10px; }
+.pw-reveal.compact { margin-top: 6px; }
+.album-list span .pw-reveal { flex-direction: row; }
+.current-password { display: grid; gap: 4px; }
+.current-password .field-label { margin-bottom: 0; }
+.current-password .pw-reveal { margin-top: 0; font-size: 12px; }
+@media (max-width: 620px) {
+  .pw-reveal code { font-size: 13px; }
+  .pw-reveal button { min-width: 32px; height: 28px; }
+}
